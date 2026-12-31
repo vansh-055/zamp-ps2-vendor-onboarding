@@ -266,14 +266,15 @@ def test_refuses_to_start_openly(monkeypatch):
 
 # ---------- the vendor's private link ----------
 
-def test_private_page_hides_everything_until_an_email_is_approved(browser, hospital_vendor):
+def test_private_page_shows_what_to_fix_at_once_but_the_email_only_once_approved(browser, hospital_vendor):
     visitor = browser()
     url = f"/v/{hospital_vendor['token']}"
     page = visitor.get(url).text
     email = hospital_vendor["email"]
-    assert "Being reviewed" in page and "What to fix" not in page
-    assert email["subject"] not in page and "expired" not in page.lower()
-    assert visitor.get(url + "/resubmit").status_code == 303
+    assert "Being reviewed" in page and "What to fix" in page  # the list does not wait for the email
+    assert email["subject"] not in page and "Approved words." not in page
+    assert "Internal note" not in page and "Reviewer" not in page and "/documents/" not in page
+    assert visitor.get(url + "/resubmit").status_code == 200
 
     pipeline.send_email(email["id"], hospital_vendor["vendor_id"], email["subject"], "Approved words.")
     page = visitor.get(url).text

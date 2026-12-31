@@ -207,7 +207,8 @@ def approved_email(vendor: dict) -> dict | None:
 
 
 def items_to_show(vendor: dict) -> list:
-    """What the vendor is asked to do: nothing before approval, nothing once rejected."""
-    if vendor["status"] == "rejected" or not approved_email(vendor):
+    """What the vendor is asked to do, shown as soon as the checks are done (the email waits for
+    a reviewer, this list does not). Nothing while checking and nothing once rejected."""
+    if vendor["status"] in ("rejected", "processing"):
         return []
     return things_to_fix(vendor["id"])[2]

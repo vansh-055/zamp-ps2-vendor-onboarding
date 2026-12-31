@@ -155,3 +155,38 @@ if (form) {
     copy.querySelector('input').focus();
   });
 }
+
+// Quick format hints while the vendor types. They only say that a box looks wrong, not what the
+// right shape is, and the server checks everything again when the form is sent.
+var LOOKS_RIGHT = {
+  pan: [/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'This does not look like a valid PAN.'],
+  gstin: [/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/, 'This does not look like a valid GSTIN.'],
+  ifsc: [/^[A-Z]{4}0[A-Z0-9]{6}$/, 'This does not look like a valid IFSC.'],
+  account_number: [/^[0-9]{6,20}$/, 'This does not look like a valid account number.'],
+  contact_email: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'This does not look like a valid email address.']
+};
+
+function checkLooks(input) {
+  var rule = LOOKS_RIGHT[input.name];
+  var value = input.value.replace(/[\s-]/g, '').toUpperCase();
+  if (input.name === 'contact_email') value = input.value.trim();
+  var note = input.parentNode.querySelector('.live-error');
+  var wrong = value !== '' && !rule[0].test(value);
+  if (wrong && !note) {
+    note = document.createElement('span');
+    note.className = 'error live-error';
+    note.setAttribute('role', 'status');
+    input.parentNode.appendChild(note);
+  }
+  if (note) note.textContent = wrong ? rule[1] : '';
+  if (wrong) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+}
+
+if (form) {
+  Object.keys(LOOKS_RIGHT).forEach(function (name) {
+    var input = form.elements[name];
+    if (!input) return;
+    input.addEventListener('blur', function () { checkLooks(input); });
+    input.addEventListener('input', function () { if (input.getAttribute('aria-invalid')) checkLooks(input); });
+  });
+}

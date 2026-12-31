@@ -57,7 +57,7 @@ def test_create_follow_and_resubmit_through_the_api(client, app_data):
     url = f"/api/v1/vendors/{vendor_id}"
     status = client.get(url, headers=key).json()
     assert status["status"] == "being_reviewed" and status["waiting_on"] == "reviewer"
-    assert status["needs_reviewer"] and status["to_fix"] == []
+    assert status["needs_reviewer"] and status["to_fix"][0]["document"] == "drug_licence"
 
     send(vendor_id)
     status = client.get(url, headers=key).json()

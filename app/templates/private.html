@@ -13,7 +13,14 @@
     <div data-refresh="4"></div>
   {% elif not email %}
     <p class="panel">{{ badge('processing', 'Being reviewed') }} Our team is reviewing your application. Our reply will appear here.</p>
-    <div data-refresh="30"></div>
+    {% if items %}
+      <section aria-labelledby="fix-title">
+        <h2 id="fix-title">What to fix</h2>
+        <p class="hint">You can correct these now, without waiting for our reply.</p>
+        <ol class="todo">{% for item in items %}<li>{% if item.vendor_problem %}{{ item.vendor_problem }}<span class="reason">How to fix: {{ item.vendor_request }}</span>{% else %}{{ item.vendor_request }}{% endif %}</li>{% endfor %}</ol>
+        <a class="button primary" href="/v/{{ token }}/resubmit">Correct and resubmit</a>
+      </section>
+    {% else %}<div data-refresh="30"></div>{% endif %}
   {% else %}
     <p>{% set key = status_key(vendor) %}{{ badge(key, STATUS_LABELS[key]) }}</p>
     <section aria-labelledby="email-title">
