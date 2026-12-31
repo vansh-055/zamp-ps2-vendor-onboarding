@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+{% block title %}Audit trail{% endblock %}
+
+{% macro values(title, data) %}
+  {% if data %}
+    <h4>{{ title }}</h4>
+    <dl class="evidence">
+      {% for key, value in data.items() %}<dt>{{ words(key) }}</dt><dd>{{ readable(value) }}</dd>{% endfor %}
+    </dl>
+  {% endif %}
+{% endmacro %}
+
+{% macro body(event) %}
+  <details>
+    <summary>What went in and came out</summary>
+    {{ values('Input', event.input) }}
+    {{ values('Output', event.output) }}
+    <details>
+      <summary>Raw JSON</summary>
+      <pre class="letter raw">{{ {'input': event.input, 'output': event.output}|pretty }}</pre>
+    </details>
+  </details>
+{% endmacro %}
+
+{% block content %}
+{% if vendor %}
+  <p class="crumbs"><a href="/">Vendors</a> / <a href="/vendors/{{ vendor.id }}">{{ vendor.legal_name }}</a> / Audit trail</p>
+{% else %}
+  <p class="crumbs"><a href="/settings/{{ org_id }}">Settings</a> / Audit trail</p>
+{% endif %}
+<div class="page-head">
+  <h1>Audit trail{% if not vendor %} of {{ organisation }}{% endif %}</h1>
+  {% if vendor %}<a class="button" href="/vendors/{{ vendor.id }}/audit.json">Download as JSON</a>{% endif %}
+</div>
+<p class="muted">
+  {% if vendor %}Every step from submission to now, oldest first. Staff only: it includes internal reasons.
+  {% else %}Changes to settings, passwords and API keys, oldest first.{% endif %}
+</p>
+<nav class="tabs" aria-label="Filter by who">
+  <a href="{{ here }}" {% if not chosen %}aria-current="page"{% endif %}>Everyone</a>
+  {% for kind in kinds %}<a href="{{ here }}?who={{ kind }}" {% if chosen == kind %}aria-current="page"{% endif %}>{{ KIND_LABELS[kind] }}</a>{% endfor %}
+</nav>
+
+{% if not steps %}<p class="muted">Nothing recorded.</p>{% endif %}
+<ol class="audit">
+  {% for step in steps %}
+    {% set event = step.event %}
+    <li>
+      <div class="audit-meta">
+        <time>{{ when_text(event.at) }}</time>
+        <span class="who">{{ KIND_LABELS[event.who_kind] }}{% if event.who != KIND_LABELS[event.who_kind] %}: {{ event.who }}{% endif %}</span>
+      </div>
+      <div class="audit-body">
+        {% if step.checks is not none %}
+          <p><strong>{{ step.checks|length }} checks run, {{ step.failed }} failed</strong></p>
+          <details>
+            <summary>Show each check</summary>
+            <ul class="audit-checks">
+              {% for check in step.checks %}<li><span>{{ check.title }}</span>{% if check.output.why %}<span class="reason">{{ check.output.why }}</span>{% endif %}{{ body(check) }}</li>{% endfor %}
+            </ul>
+          </details>
+        {% else %}
+          <p><strong>{{ event.title }}</strong></p>
+          {% if event.input or event.output %}{{ body(event) }}{% endif %}
+        {% endif %}
+      </div>
+    </li>
+  {% endfor %}
+</ol>
+{% endblock %}

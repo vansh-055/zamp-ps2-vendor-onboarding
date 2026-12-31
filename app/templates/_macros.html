@@ -1,0 +1,51 @@
+{% macro badge(key, text) %}<span class="badge {{ key }}">{{ text }}</span>{% endmacro %}
+
+{% macro vendor_badge(vendor) %}{{ badge(status_key(vendor), STATUS_LABELS[status_key(vendor)]) }}{% endmacro %}
+
+{% macro check_item(position, result, live, key='check') %}
+  {% set state = result_state(result) %}
+  <li class="check {{ state[0] }}" data-key="{{ key }}-{{ position }}">
+    <span class="check-state">{{ badge(state[0], state[1]) }}</span>
+    <div class="check-body">
+      <span class="check-title">{{ result_title(result) }}</span>
+      <span class="reason">{{ result.reason }}</span>
+      {% if result.cleared_by %}<span class="reason">Reviewer's reason: {{ result.cleared_by }}</span>{% endif %}
+      {% if result.evidence and not live %}
+        <details>
+          <summary>Evidence</summary>
+          <dl class="evidence">
+            {% for label, value in evidence_rows(result) %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+          </dl>
+        </details>
+      {% endif %}
+    </div>
+  </li>
+{% endmacro %}
+
+{# The checks of one run, grouped by the four kinds. While a run is live every check is
+   listed; afterwards the passed ones are folded away so the problems stand out. #}
+{% macro check_groups(groups, live=false) %}
+  {% for group in groups %}
+    {% set passed = [] %}
+    <section class="check-group">
+      <h3>{{ group.label }}
+        <span class="muted">{% if group.results %}{{ group.results|length }} checked{% if group.failed %}, {{ group.failed }} failed{% endif %}{% elif live %}waiting{% else %}nothing checked{% endif %}</span>
+      </h3>
+      {% if group.results %}
+      {% set not_passed = group.results|map(attribute='1')|rejectattr('status', 'equalto', 'passed')|list %}
+      <ul class="checks" {% if not live and not not_passed %}hidden{% endif %}>
+        {% for position, result in group.results %}
+          {% if live or result.status != 'passed' %}{{ check_item(position, result, live) }}
+          {% else %}{% set _ = passed.append((position, result)) %}{% endif %}
+        {% endfor %}
+      </ul>
+      {% if passed %}
+        <details class="passed">
+          <summary>{{ passed|length }} passed</summary>
+          <ul class="checks">{% for position, result in passed %}{{ check_item(position, result, live) }}{% endfor %}</ul>
+        </details>
+      {% endif %}
+      {% endif %}
+    </section>
+  {% endfor %}
+{% endmacro %}

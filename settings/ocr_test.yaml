@@ -1,0 +1,13 @@
+# For trying out document reading: only the three documents, and no optional checks.
+id: ocr_test
+name: Document Reading Test
+sector: Testing
+categories: [general]
+documents:
+  - type: pan_card
+    when: {always: true}
+  - type: gst_certificate
+    when: {has_gst: true}
+  - type: bank_proof
+    when: {always: true}
+bank_proof_accepts: [cancelled_cheque]

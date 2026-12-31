@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, vendor_badge, check_groups %}
+{% block title %}{{ vendor.legal_name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/">Vendors</a> / {{ vendor_code(vendor.id) }}</p>
+<div class="page-head">
+  <h1>{{ vendor.legal_name }}</h1>
+  <a class="button" href="/vendors/{{ vendor.id }}/audit">Audit trail</a>
+</div>
+<p class="muted">{{ organisation }} &middot; PAN {{ vendor.pan }} &middot; {{ words(form.company_type) }}, {{ plain(form.role) }}, {{ plain(form.category) }}{% if vendor.reference %} &middot; Reference {{ vendor.reference }}{% endif %}</p>
+
+<section class="panel summary {{ status_key(vendor) }}" aria-labelledby="status-title">
+  <h2 id="status-title">{{ vendor_badge(vendor) }} <span>{{ headline(vendor.summary, status_key(vendor)) }}</span></h2>
+  <p><strong>Waiting on:</strong> {{ WAITING_LABELS[waiting_key(vendor)]|lower }}</p>
+  <ul>{% for step in next_steps %}<li>{{ step }}</li>{% endfor %}</ul>
+  <div class="actions">
+    {% if vendor.status == 'processing' %}<a class="button primary" href="/runs/{{ runs[0].id }}">Watch progress</a>{% endif %}
+    {% if open_vendor %}
+      <a class="button {{ 'primary' if fixes else '' }}" href="/vendors/{{ vendor.id }}/resubmit">{{ 'Correct and resubmit' if fixes else 'Resubmit' }}</a>
+      <form method="post" action="/vendors/{{ vendor.id }}/read-again">
+        <button class="button">{{ 'Read failed documents again' if failed_reading else 'Run checks again' }}</button>
+      </form>
+    {% endif %}
+  </div>
+</section>
+
+{% if vendor.archived %}<p class="alert">Archived: the same demo sample was loaded again. It is kept only for its audit trail.</p>{% endif %}
+<p class="muted long">Vendor's private page: <a href="{{ private_link }}">{{ external_url(request, private_link) }}</a></p>
+
+{% for other in others %}
+  <p class="banner">The same PAN is also registered with <strong>{{ other.organisation }}</strong>.
+    <a class="button small" href="/compare/{{ vendor.id }}?other={{ other.id }}">Compare side by side</a></p>
+{% endfor %}
+
+{% if not is_latest %}
+  <p class="alert">You are looking at an earlier run ({{ when_text(run.started_at) }}).
+    <a href="/vendors/{{ vendor.id }}">Back to the latest</a></p>
+{% endif %}
+
+{% if fixes and open_vendor %}
+<section aria-labelledby="fix-title">
+  <h2 id="fix-title">Items for the vendor</h2>
+  <ol class="todo">{% for item in fixes %}<li><strong>{{ result_title(item) }}</strong>{% if item.vendor_problem %}<span class="reason">{{ item.vendor_problem }}</span><span class="reason">How to fix: {{ item.vendor_request }}</span>{% else %}<span class="reason">{{ item.vendor_request }}</span>{% endif %}</li>{% endfor %}</ol>
+</section>
+{% endif %}
+
+{% if open_vendor and is_latest %}
+<section aria-labelledby="review-title">
+  <h2 id="review-title">Reviewer actions</h2>
+  {% if not holds %}<p class="muted">Nothing for a reviewer to clear.{% if failed_reading %} A document that could not be read has to be read again.{% endif %}</p>{% endif %}
+  {% for position, result in holds %}
+    <form class="review" method="post" action="/vendors/{{ vendor.id }}/clear">
+      <input type="hidden" name="run_id" value="{{ run.id }}">
+      <input type="hidden" name="position" value="{{ position }}">
+      <p><strong>{{ result_title(result) }}</strong><span class="reason">{{ result.reason }}</span></p>
+      <label>Reason for clearing
+        <input name="reason" required maxlength="500">
+      </label>
+      <button class="button">Clear this hold</button>
+    </form>
+  {% endfor %}
+  <details class="reject">
+    <summary>Reject this vendor</summary>
+    <form class="review" method="post" action="/vendors/{{ vendor.id }}/reject">
+      <p class="hint">This closes the application. The vendor is not told the reason.</p>
+      <label>Reason for rejecting (internal)
+        <input name="reason" required maxlength="500">
+      </label>
+      <button class="button danger">Reject vendor</button>
+    </form>
+  </details>
+</section>
+{% endif %}
+
+{% if decision or message %}
+<div class="two">
+  <section aria-labelledby="message-title" id="message">
+    <h2 id="message-title">Message to the vendor</h2>
+    {% if email %}<p><a href="/outbox/{{ email.id }}">Open in the outbox</a></p>{% endif %}
+    {% include "_email.html" %}
+  </section>
+  <section aria-labelledby="note-title">
+    <h2 id="note-title">Internal note</h2>
+    <p class="hint">For reviewers only. Never send this to the vendor.</p>
+    <pre class="letter internal">{% if is_latest and vendor.rejection_message %}{{ vendor.main_reason }}
+
+At the last run:
+{% endif %}{{ decision.internal_note if decision else '' }}</pre>
+  </section>
+</div>
+{% else %}
+  <p class="alert">{{ run.error or 'This run has not produced a result yet.' }}</p>
+{% endif %}
+
+{% if answers %}
+<section aria-labelledby="added-title">
+  <h2 id="added-title">{{ organisation }}'s own boxes</h2>
+  <dl class="evidence">{% for label, value in answers %}<dt>{{ label }}</dt><dd>{{ value or '-' }}</dd>{% endfor %}</dl>
+</section>
+{% endif %}
+
+<section aria-labelledby="checks-title">
+  <h2 id="checks-title">Checks</h2>
+  <p class="hint">Checks compare the form and documents with each other. They do not confirm details with the issuing authority.</p>
+  {{ check_groups(groups) }}
+</section>
+
+<section aria-labelledby="docs-title">
+  <h2 id="docs-title">Documents: what {{ 'the OCR' if reads_locally() else 'the AI' }} read and what the form says</h2>
+  {% if not documents %}<p class="muted">No files were attached.</p>{% endif %}
+  {% if documents %}
+  <p><strong>Uploaded files:</strong>
+    {% for d in documents %}<a href="/documents/{{ d.document_id }}" target="_blank">{{ document_name(d.declared_type, added) }}</a>{% if not loop.last %} &middot; {% endif %}{% endfor %}
+  </p>
+  {% endif %}
+  {% for d in documents %}
+    <details class="document" {% if d.status == 'failed' or d.rows|selectattr('note', 'in', ['Differs', 'Different'])|list %}open{% endif %}>
+      <summary>
+        <strong>{{ document_name(d.declared_type, added) }}</strong>
+        <span class="muted">{{ d.filename }}{% if d.reading and d.reading.reused %} &middot; earlier reading reused{% endif %}</span>
+        {% if d.status == 'failed' %}{{ badge('pending', 'Could not read') }}
+        {% elif d.rows|selectattr('note', 'in', ['Differs', 'Different'])|list %}{{ badge('pending', 'Differs from form') }}{% endif %}
+      </summary>
+      <p><a href="/documents/{{ d.document_id }}" target="_blank">Open the file</a></p>
+      {% if d.status == 'failed' %}<p>{{ d.message }}</p>
+      {% elif d.rows %}
+        <table class="stack read">
+          <thead><tr><th>Field</th><th>{{ 'OCR read' if reads_locally() else 'AI read' }}</th><th>Form says</th><th>Compare</th></tr></thead>
+          <tbody>
+            {% for row in d.rows %}
+              <tr>
+                <th scope="row">{{ row.label }}</th>
+                <td data-label="{{ 'OCR read' if reads_locally() else 'AI read' }}">{{ row.seen }}</td>
+                <td data-label="Form says">{{ row.typed or '-' }}</td>
+                <td data-label="Compare">{% if row.note %}{{ badge('approved' if row.note == 'Same' else 'pending', row.note) }}{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+      {% if reads_locally() and d.status != 'failed' %}
+        <details class="ocr-text" data-text="/documents/{{ d.document_id }}/text">
+          <summary>Text the OCR saw</summary>
+          <p class="hint"><a href="/documents/{{ d.document_id }}/text" target="_blank">Open as a page</a></p>
+          <pre></pre>
+        </details>
+      {% endif %}
+    </details>
+  {% endfor %}
+</section>
+
+<div class="two">
+  <section aria-labelledby="history-title">
+    <h2 id="history-title">Run history</h2>
+    <ol class="history">
+      {% for r in runs %}
+        <li {% if r.id == run.id %}aria-current="true"{% endif %}>
+          <a href="/vendors/{{ vendor.id }}?run={{ r.id }}">{{ when_text(r.started_at) }}</a>
+          <span>{{ r.trigger }}{% if r.state != 'done' %} ({{ r.state }}){% endif %}</span>
+          <a href="/runs/{{ r.id }}">Stages</a>
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+  <section aria-labelledby="actions-title">
+    <h2 id="actions-title">Reviewer history</h2>
+    {% if not actions %}<p class="muted">No reviewer has acted yet.</p>{% endif %}
+    <ul class="history" {% if not actions %}hidden{% endif %}>
+      {% for a in actions %}
+        <li><span><strong>{{ a.action }}</strong>{% if a.detail %}: {{ a.detail }}{% endif %}</span>
+          <span class="reason">{{ a.reason }}</span><span class="muted">{% if a.who %}{{ a.who }} &middot; {% endif %}{{ when_text(a.created_at) }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% if vendor.status == 'processing' %}<div data-refresh="2"></div>{% endif %}
+{% endblock %}

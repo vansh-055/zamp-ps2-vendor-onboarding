@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Form builder for {{ settings.name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/settings/{{ settings.id }}">{{ settings.name }}: settings</a> / Form builder</p>
+<div class="page-head"><h1>Form builder</h1></div>
+<ol class="steps" aria-label="Setting up {{ settings.name }}">
+  <li>Organisation</li>
+  <li aria-current="step">Build the form</li>
+  <li>Preview and share</li>
+</ol>
+{% if created %}<p class="notice" role="status">{{ 'Organisation created. Build your template below' if blank else 'Organisation created from the template. Change it below' }}, then preview it.
+  Staff login name: <strong>{{ settings.id }}</strong> (needed with your password to log in). Keep a note of it.</p>{% endif %}
+{% if saved %}<p class="notice" role="status">Saved. Changes apply to future applications.</p>{% endif %}
+{% if problems %}
+  <div class="alert" role="alert"><strong>Not saved.</strong> Nothing you typed was lost.<ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+{% macro moves(kind, index, total, label) %}
+  <div class="row-actions">
+    <button class="button small" name="action" value="up_{{ kind }}_{{ index }}" aria-label="Move {{ label }} up" {% if index == 0 %}disabled{% endif %}>Move up</button>
+    <button class="button small" name="action" value="down_{{ kind }}_{{ index }}" aria-label="Move {{ label }} down" {% if index == total - 1 %}disabled{% endif %}>Move down</button>
+    <button class="button small danger" name="action" value="remove_{{ kind }}_{{ index }}" aria-label="Remove {{ label }}">Remove</button>
+  </div>
+{% endmacro %}
+
+<form method="post" action="/settings/{{ settings.id }}/form">
+  {# pressing Enter in a box uses the first button, which must not be "Move up" or "Remove" #}
+  <button class="default-submit" name="action" value="save" tabindex="-1" aria-hidden="true">Save form</button>
+
+  <input type="hidden" name="template_details" value="yes">
+  <fieldset>
+    <legend>Template details</legend>
+    <div class="grid">
+      <label class="field">Organisation's name <input name="name" value="{{ settings.name }}" maxlength="80"></label>
+      <label class="field">Type of organisation <input name="sector" value="{{ settings.sector }}" maxlength="60"></label>
+      <label class="field">Categories of work, one on each line
+        <textarea name="categories" rows="4" maxlength="2000">{{ categories_text }}</textarea>
+      </label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Standard boxes</legend>
+    <p>Legal name, company type, role, category of work, PAN, GSTIN, bank account number, IFSC, contact name, contact email. <span class="locked">Locked on</span></p>
+    <div class="ticks">
+      <label class="tick"><input type="checkbox" name="ask_directors" {% if settings.ask_directors %}checked{% endif %}> Directors or partners</label>
+      <label class="tick"><input type="checkbox" name="ask_owners" {% if settings.ask_owners %}checked{% endif %}> Owners</label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Documents</legend>
+    <p class="hint">Tick the standard documents to ask for. What happens when one is missing, and expiry warnings, are set in <a href="/settings/{{ settings.id }}">settings</a>.</p>
+    <div class="ticks">
+      {% for row in rows %}
+        <label class="tick"><input type="checkbox" name="ask_{{ row.type }}" {% if row.enabled %}checked{% endif %} {% if row.core %}disabled{% endif %}>
+          {{ document_name(row.type) }}{% if row.core %} <span class="locked">Locked on</span>{% endif %}</label>
+      {% endfor %}
+    </div>
+    <h3>Your own documents</h3>
+    {% if not documents %}<p class="muted">None yet.</p>{% endif %}
+    {% for d in documents %}
+      {% set name = d.label or 'document ' ~ loop.index %}
+      <div class="builder-row">
+        <input type="hidden" name="doc_id" value="{{ d.id }}">
+        <div class="grid">
+          <label class="field">Name, as printed on the document <input name="doc_label" value="{{ d.label }}" maxlength="80"></label>
+          <label class="field">Required
+            <select name="doc_required">
+              <option value="no">No</option>
+              <option value="yes" {% if d.required %}selected{% endif %}>Yes</option>
+            </select>
+          </label>
+        </div>
+        {{ moves('doc', loop.index0, documents|length, name) }}
+      </div>
+    {% endfor %}
+    <div class="inline-form">
+      <label>New document's name <input name="new_document" value="{{ new_document }}" maxlength="80"></label>
+      <button class="button" name="action" value="add_document">Add document</button>
+    </div>
+    <p class="hint">A file that does not show this name is not refused: a reviewer looks at it.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Your boxes</legend>
+    {% if not boxes %}<p class="muted">None yet.</p>{% endif %}
+    {% for box in boxes %}
+      {% set name = box.label or 'box ' ~ loop.index %}
+      <div class="builder-row">
+        <input type="hidden" name="box_id" value="{{ box.id }}">
+        <div class="grid">
+          <label class="field">Label <input name="box_label" value="{{ box.label }}" maxlength="80"></label>
+          <label class="field">Type
+            <select name="box_kind">
+              {% for value, text in box_kinds.items() %}<option value="{{ value }}" {% if box.kind == value %}selected{% endif %}>{{ text }}</option>{% endfor %}
+            </select>
+          </label>
+          <label class="field">Section <input name="box_section" value="{{ box.section }}" maxlength="60"></label>
+          <label class="field">Required
+            <select name="box_required">
+              <option value="no">No</option>
+              <option value="yes" {% if box.required %}selected{% endif %}>Yes</option>
+            </select>
+          </label>
+          <label class="field">Check against
+            <select name="box_match_document">
+              <option value="">Nothing</option>
+              {% for value, text in choices.items() %}<option value="{{ value }}" {% if box.match_document == value %}selected{% endif %}>{{ text }}</option>{% endfor %}
+              {% if box.match_document and box.match_document not in choices %}<option value="{{ box.match_document }}" selected>A document that is no longer asked for</option>{% endif %}
+            </select>
+          </label>
+          <label class="field">Label printed on the document
+            <input name="box_match_label" value="{{ box.match_label }}" maxlength="80">
+          </label>
+        </div>
+        {{ moves('box', loop.index0, boxes|length, name) }}
+      </div>
+    {% endfor %}
+    <p class="hint">To check a box, choose the document and type the words printed beside the value there, for example "Licence No.".</p>
+    <button class="button" name="action" value="add_box">Add box</button>
+  </fieldset>
+
+  <div class="submit-row">
+    <button class="button primary" name="action" value="save">Save form</button>
+    <button class="button" name="action" value="preview">Save and preview</button>
+  </div>
+</form>
+
+<section class="panel" aria-labelledby="share-title">
+  <h2 id="share-title">3. Preview and share</h2>
+  <p class="long">Vendors apply only with an invite. Once the form is ready, use <a href="/invites?org={{ settings.id }}">Invite vendor</a> to make an invite code for each vendor.</p>
+  <p><a href="/apply/{{ settings.id }}?preview=true">Open the vendor form</a>
+    <span class="hint">Shows the form as last saved.</span></p>
+</section>
+{% endblock %}

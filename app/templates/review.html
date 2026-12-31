@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, vendor_badge %}
+{% block title %}Review email to {{ vendor.legal_name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/outbox">Outbox</a> / {{ vendor.legal_name }}</p>
+<div class="page-head">
+  <h1>Review the email</h1>
+  <a class="button" href="/vendors/{{ vendor.id }}">Open the vendor</a>
+</div>
+<p class="muted">{{ organisation }} &middot; {{ vendor_badge(vendor) }} &middot; waiting on {{ WAITING_LABELS[waiting_key(vendor)]|lower }}</p>
+
+<div class="two">
+  <section aria-labelledby="failed-title">
+    <h2 id="failed-title">What failed and why</h2>
+    {% if decision %}<p>{{ decision.summary }}</p>{% endif %}
+    {% if not failed %}<p class="muted">No check failed.</p>{% endif %}
+    <ul class="checks">
+      {% for result in failed %}
+        {% set state = result_state(result) %}
+        <li class="check {{ state[0] }}">
+          <span class="check-state">{{ badge(state[0], state[1]) }}</span>
+          <div class="check-body">
+            <span class="check-title">{{ result_title(result) }}</span>
+            <span class="reason">{{ result.reason }}</span>
+            {% if result.cleared_by %}<span class="reason">Reviewer's reason: {{ result.cleared_by }}</span>
+            {% elif result.vendor_request %}{% if result.vendor_problem %}<span class="reason"><strong>Vendor is told:</strong> {{ result.vendor_problem }}</span>{% endif %}<span class="reason"><strong>Vendor is asked:</strong> {{ result.vendor_request }}</span>
+            {% else %}<span class="reason"><strong>Not told to the vendor.</strong></span>{% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section aria-labelledby="message-title" id="message">
+    <h2 id="message-title">Email to the vendor</h2>
+    {% include "_email.html" %}
+  </section>
+</div>
+{% endblock %}

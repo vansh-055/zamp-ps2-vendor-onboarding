@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Vendor onboarding</h1></div>
+<p class="muted">Organisations set up their own application form and rules, and invite the vendors they want to work with. Vendors sign up with their invite and see how each application is going. A person reviews every reply before it is sent.</p>
+{% if problem %}<p class="alert" role="alert">{{ problem }}</p>{% endif %}
+<div class="grid">
+  <section class="panel" aria-labelledby="vendor-title">
+    <h2 id="vendor-title">I am a vendor</h2>
+    <p>An organisation that wants to work with you sends you an invite code. Create an account with it, then follow every application in one place.</p>
+    <div class="actions"><a class="button primary" href="/register/vendor">Sign up with an invite code</a><a class="button" href="/login?as=vendor">Log in</a></div>
+    <p class="hint">No code? Ask the organisation you want to work with.</p>
+  </section>
+  <section class="panel" aria-labelledby="org-title">
+    <h2 id="org-title">I am an organisation</h2>
+    <p>Build your own application form and rules, invite the vendors you want, and review each vendor's result and reply before it goes out.</p>
+    <div class="actions"><a class="button primary" href="/register">Register your organisation</a><a class="button" href="/login">Staff log in</a></div>
+  </section>
+</div>
+{% endblock %}

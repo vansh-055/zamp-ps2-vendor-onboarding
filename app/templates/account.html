@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+{% block title %}Your applications{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Your applications</h1></div>
+<p class="muted">Signed in as {{ account.name }} ({{ account.email }}).</p>
+{% if problem %}<p class="alert" role="alert">{{ problem }}</p>{% endif %}
+<section class="panel" aria-labelledby="apply-title">
+  <h2 id="apply-title">Got a new invite?</h2>
+  <form method="get" action="/find" class="actions">
+    <label class="field">Invite code
+      <input name="code" maxlength="40" required placeholder="for example RPBE5-C24P8" autocapitalize="characters">
+    </label>
+    <button class="button primary">Open the form</button>
+  </form>
+  <p class="hint">Each invite is for one application. Your company details are filled in from your last application. Bank details are never filled in.</p>
+</section>
+<section aria-labelledby="list-title">
+  <h2 id="list-title">Applications</h2>
+  {% if not applications %}<p class="muted">None yet. Enter an invite code above to start one.</p>
+  {% else %}
+  <table>
+    <thead><tr><th>Organisation</th><th>Company</th><th>Status</th><th>Reply</th><th></th></tr></thead>
+    <tbody>
+    {% for row in applications %}
+      <tr><td>{{ row.organisation }}</td><td>{{ row.vendor.legal_name }}</td>
+        <td>{{ badge(row.colour, row.state) }}</td>
+        <td>{% if row.email %}{{ row.email.subject }}<br><span class="hint">{{ when_text(row.email.sent_at) }}</span>{% else %}<span class="hint">Not sent yet</span>{% endif %}</td>
+        <td><a href="{{ row.link }}">Open</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endblock %}

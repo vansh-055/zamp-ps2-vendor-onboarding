@@ -1,0 +1,31 @@
+id: construction
+name: Nirman Infra (demo)
+sector: Construction
+categories: [civil_works, electrical_works, materials, labour_supply]
+documents:
+  - type: pan_card
+    when: {always: true}
+  - type: gst_certificate
+    when: {has_gst: true}
+  - type: bank_proof
+    when: {always: true}
+  - type: incorporation_certificate
+    when: {company_type: [private_limited, public_limited]}
+  - type: partnership_deed
+    when: {company_type: [partnership]}
+  - type: udyam_certificate
+    when: {msme: true}
+  - type: pf_registration
+    when: {role: [subcontractor]}
+  - type: esi_registration
+    when: {role: [subcontractor]}
+  - type: labour_licence
+    when: {role: [subcontractor]}
+    expiry_warn_days: 30
+    missing: condition
+    condition: "Labour licence must be received before work starts"
+  - type: insurance
+    when: {role: [subcontractor]}
+    expiry_warn_days: 30
+    missing: condition
+    condition: "Insurance must be received before work starts"

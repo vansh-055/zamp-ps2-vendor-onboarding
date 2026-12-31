@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+{% block title %}Invite a vendor{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Invite a vendor</h1></div>
+<p class="muted">A vendor can only apply with an invite from you. Each invite works for one application and runs out after {{ days }} days. Send the code or link to the vendor yourself; this app does not send email. An invite only gives permission to apply: every check still runs.</p>
+{% if organisations|length > 1 %}
+<form method="get" action="/invites" class="org-bar">
+  <label>Organisation
+    <select name="org">{% for o in organisations %}<option value="{{ o.id }}" {% if o.id == settings.id %}selected{% endif %}>{{ o.name }}</option>{% endfor %}</select>
+  </label>
+  <button class="button small">Show</button>
+</form>
+{% endif %}
+{% for i in invites if i.id == created %}
+<div class="notice" role="status">
+  <strong>Invite for {{ i.company_name }}:</strong> code <code>{{ i.code }}</code><br>
+  Link: <a href="{{ i.link }}">{{ i.link }}</a><br>
+  <span class="hint">Send either to the vendor. They can create an account with the code, or just open the link.</span>
+</div>
+{% endfor %}
+{% if problem %}<p class="alert" role="alert">{{ problem }}</p>{% endif %}
+<section class="panel" aria-labelledby="new-title">
+  <h2 id="new-title">New invite for {{ settings.name }}</h2>
+  <form method="post" action="/invites" data-once>
+    <input type="hidden" name="org_id" value="{{ settings.id }}">
+    <label class="field">Vendor's company name
+      <input name="company_name" value="{{ typed.company_name }}" required maxlength="100">
+    </label>
+    <label class="field">Vendor's email (optional)
+      <input name="email" type="email" value="{{ typed.email }}" maxlength="120">
+      <span class="hint">Only used to fill in the form for them. Nothing is sent.</span>
+    </label>
+    <label class="field">Role
+      <select name="role">{% for r in roles %}<option value="{{ r }}" {% if typed.role == r %}selected{% endif %}>{{ words(r) }}</option>{% endfor %}</select>
+    </label>
+    <label class="field">Category of work
+      <select name="category">{% for c in settings.categories %}<option value="{{ c }}" {% if typed.category == c %}selected{% endif %}>{{ words(c) }}</option>{% endfor %}</select>
+      <span class="hint">You choose the role and category, so they decide which documents are asked for. The vendor cannot change them.</span>
+    </label>
+    <button class="button primary">Make the invite</button>
+  </form>
+</section>
+<section aria-labelledby="list-title">
+  <h2 id="list-title">Invites</h2>
+  {% if not invites %}<p class="muted">None yet.</p>{% else %}
+  <table>
+    <thead><tr><th>Company</th><th>Role and category</th><th>Code</th><th>Made by</th><th>State</th><th></th></tr></thead>
+    <tbody>
+    {% for i in invites %}
+      <tr><td>{{ i.company_name }}</td>
+        <td>{{ words(i.role) }}, {{ words(i.category) }}</td>
+        <td>{% if i.state == 'open' %}<code>{{ i.code }}</code>{% else %}<span class="hint">-</span>{% endif %}</td>
+        <td>{{ i.created_by }}<br><span class="hint">{{ when_text(i.created_at) }}</span></td>
+        <td>{% if i.state == 'open' %}{{ badge('pending', 'Open') }}<br><span class="hint">until {{ when_text(i.expires_at) }}</span>
+          {% elif i.state == 'used' %}{{ badge('approved', 'Used') }}<br>{% if i.vendor_id %}<a href="/vendors/{{ i.vendor_id }}">Open the vendor</a>{% endif %}
+          {% else %}{{ badge('rejected', i.state|capitalize) }}{% endif %}</td>
+        <td>{% if i.state == 'open' %}<form method="post" action="/invites/{{ i.id }}/revoke"><button class="button small">Cancel</button></form>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endblock %}

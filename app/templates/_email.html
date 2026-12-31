@@ -1,0 +1,40 @@
+{# The draft, with approval. Used by the vendor page and the outbox. #}
+{% from "_macros.html" import badge %}
+{% if not email %}
+  <p class="hint">No email draft was saved for this run.</p>
+  <pre class="letter">{{ message }}</pre>
+{% else %}
+  <p class="hint">
+    {% if email.state == 'sent' %}{{ badge('approved', 'Sent') }} Recorded as sent {{ when_text(email.sent_at) }}. It now shows on the vendor's private page. {{ outbox_notice }}
+    {% elif email.state == 'replaced' %}{{ badge('skipped', 'Replaced') }} A newer result or draft took its place. It cannot be sent.
+    {% else %}{{ badge('pending', 'Awaiting approval') }} Read it, edit if needed, then send. {{ outbox_notice }}{% endif %}
+    {{ 'Written by AI and checked by code.' if email.source == 'ai' else 'Fixed wording.' }}
+  </p>
+  {% if email.note %}<p class="alert">{{ email.note }}</p>{% endif %}
+  {% if email.state == 'draft' and is_latest %}
+    <form class="email" method="post" action="/vendors/{{ vendor.id }}/send" data-once>
+      <input type="hidden" name="email_id" value="{{ email.id }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      <p><strong>To:</strong> {{ email.recipient }}</p>
+      <label>Subject <input name="subject" value="{{ email.subject }}" required maxlength="200"></label>
+      <label>Message <textarea name="body" rows="18" required maxlength="10000">{{ email.body }}</textarea></label>
+      <button class="button primary">Approve and send</button>
+    </form>
+  {% else %}
+    <p><strong>To:</strong> {{ email.recipient }}<br><strong>Subject:</strong> {{ email.subject }}</p>
+    <pre class="letter">{{ email.body }}</pre>
+  {% endif %}
+  {% if email.body != email.original_body or email.subject != email.original_subject %}
+    <details>
+      <summary>Original draft, before the reviewer's edits</summary>
+      <p><strong>Subject:</strong> {{ email.original_subject }}</p>
+      <pre class="letter">{{ email.original_body }}</pre>
+    </details>
+  {% endif %}
+{% endif %}
+{% if open_vendor and is_latest and decision %}
+  <form class="actions" method="post" action="/vendors/{{ vendor.id }}/draft-again" data-once>
+    <input type="hidden" name="back" value="{{ back }}">
+    <button class="button">{{ 'Draft again' if email else 'Draft the email' }}</button>
+  </form>
+{% endif %}

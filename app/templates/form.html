@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Resubmit' if vendor else 'New vendor' }}{% endblock %}
+
+{% macro error(name) %}{% if errors[name] %}<span class="error" id="error-{{ name }}">{{ errors[name] }}</span>{% endif %}{% endmacro %}
+{% macro invalid(name) %}{% if errors[name] %}aria-invalid="true" aria-describedby="error-{{ name }}"{% endif %}{% endmacro %}
+
+{% macro text(name, label, hint='', type='text') %}
+  <div class="field">
+    <label for="f-{{ name }}">{{ label }}</label>
+    <input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ values[name] }}" maxlength="200" {{ invalid(name) }}>
+    {% if hint %}<span class="hint">{{ hint }}</span>{% endif %}
+    {{ error(name) }}
+  </div>
+{% endmacro %}
+
+{% macro choice(name, label, options) %}
+  {% set locked = invite and name in ('role', 'category') %}
+  {% if locked %}{% set options = [values[name]] %}{% endif %}
+  <div class="field">
+    <label for="f-{{ name }}">{{ label }}</label>
+    <select id="f-{{ name }}" name="{{ name }}" {{ invalid(name) }}>
+      {% for option in options %}<option value="{{ option }}" {% if values[name] == option %}selected{% endif %}>{{ words(option) }}</option>{% endfor %}
+    </select>
+    {% if locked %}<span class="hint">Set by {{ settings.name }}.</span>{% endif %}
+    {{ error(name) }}
+  </div>
+{% endmacro %}
+
+{% macro tick(name, label) %}
+  <label class="tick"><input type="checkbox" name="{{ name }}" value="yes" {% if values[name] %}checked{% endif %}> {{ label }}</label>
+{% endmacro %}
+
+{% macro owners_block() %}
+    <div class="owners" role="group" aria-labelledby="owners-title">
+      <h3 id="owners-title">Owners</h3>
+      <div data-owners>
+        {% for owner in values.owners + [{'name': '', 'country': 'India', 'percent': ''}] %}
+          <div class="owner-row">
+            <label>Name <input name="owner_person" value="{{ owner.name }}" maxlength="200"></label>
+            <label>Country
+              <select name="owner_country">
+                {% if owner.country not in countries %}<option selected>{{ owner.country }}</option>{% endif %}
+                {% for country in countries %}<option {% if owner.country == country %}selected{% endif %}>{{ country }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>Share % <input name="owner_percent" value="{{ owner.percent }}" inputmode="decimal"></label>
+          </div>
+        {% endfor %}
+      </div>
+      <button type="button" class="button small" data-add-owner>Add another owner</button>
+      {{ error('owners') }}
+    </div>
+{% endmacro %}
+
+{% macro custom_field(box) %}
+  {% set value = values.custom.get(box.id, '') %}
+  <div class="field">
+    <label for="f-{{ box.id }}">{{ box.label }}{% if box.required %} <span class="muted">(required)</span>{% endif %}</label>
+    {% if box.kind == 'yes_no' %}
+      <select id="f-{{ box.id }}" name="{{ box.id }}" {{ invalid(box.id) }}>
+        <option value="">Choose</option>
+        <option value="yes" {% if value == 'yes' %}selected{% endif %}>Yes</option>
+        <option value="no" {% if value == 'no' %}selected{% endif %}>No</option>
+      </select>
+    {% else %}
+      <input id="f-{{ box.id }}" name="{{ box.id }}" type="{{ 'date' if box.kind == 'date' else 'text' }}" {% if box.kind == 'number' %}inputmode="decimal"{% endif %} value="{{ value }}" maxlength="200" {{ invalid(box.id) }}>
+    {% endif %}
+    {{ error(box.id) }}
+  </div>
+{% endmacro %}
+
+{% macro field(name) %}
+  {% if name in boxes %}{{ custom_field(boxes[name]) }}
+  {% elif name == 'legal_name' %}{{ text('legal_name', 'Legal name') }}
+  {% elif name == 'company_type' %}{{ choice('company_type', 'Company type', company_types) }}
+  {% elif name == 'owner_name' %}<div data-show="proprietorship">{{ text('owner_name', "Proprietor's name") }}</div>
+  {% elif name == 'role' %}{{ choice('role', 'Role', roles) }}
+  {% elif name == 'category' %}{{ choice('category', 'Category of work', settings.categories) }}
+  {% elif name == 'pan' %}{{ text('pan', 'PAN', '10 characters') }}
+  {% elif name == 'gstin' %}<div>{{ text('gstin', 'GSTIN', '15 characters') }}{{ tick('no_gst', 'Not registered for GST') }}</div>
+  {% elif name == 'account_number' %}{{ text('account_number', 'Bank account number') }}
+  {% elif name == 'ifsc' %}{{ text('ifsc', 'IFSC') }}
+  {% elif name == 'contact_name' %}{{ text('contact_name', 'Contact name') }}
+  {% elif name == 'contact_email' %}{{ text('contact_email', 'Contact email', type='email') }}
+  {% endif %}
+{% endmacro %}
+
+{% macro upload(row) %}
+  {% set slot = row.slot %}
+  <div class="upload" data-slot="{{ slot }}" {% if row.document %}data-attached{% endif %} {% if not row.state %}hidden{% endif %}>
+    <div class="upload-name">
+      <label for="file-{{ slot }}">{{ document_name(slot, added) }}{% if slot == 'bank_proof' %} ({% for kind in settings.bank_proof_accepts %}{{ document_name(kind)|lower }}{{ ' or ' if not loop.last }}{% endfor %}){% endif %}</label>
+      <span class="hint" data-state>{% if row.state == 'fix' %}Required{% elif row.state == 'condition' %}Can follow later (approved with a condition){% elif row.state == 'optional' %}Only if it applies{% elif row.state == 'extra' %}Not asked for by this organisation{% endif %}</span>
+    </div>
+    <div class="upload-input">
+      {% if row.document %}
+        <span class="attached">Attached:
+          {% if request.state.user and not apply and not link %}<a href="/documents/{{ row.document.id }}" target="_blank">{{ row.document.filename }}</a>
+          {% else %}{{ row.document.filename }}{% endif %}</span>
+        <input type="hidden" name="doc_{{ slot }}" value="{{ row.document.id }}" {% if not row.state %}disabled{% endif %}>
+      {% endif %}
+      {% if slot == 'bank_proof' %}
+        <label class="inline">Type of file
+          <select name="bank_type">
+            {% for kind in settings.bank_proof_accepts %}
+              <option value="{{ kind }}" {% if row.document and row.document.declared_type == kind %}selected{% endif %}>{{ document_name(kind) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      {% endif %}
+      <input id="file-{{ slot }}" type="file" name="file_{{ slot }}" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" {% if not row.state %}disabled{% endif %}>
+      {{ error(slot) }}
+    </div>
+  </div>
+{% endmacro %}
+
+{% block content %}
+{% if vendor %}
+  <p class="crumbs"><a href="{{ '/v/' ~ link if link else '/vendors/' ~ vendor.id }}">{{ vendor.legal_name }}</a> / Resubmit</p>
+  <div class="page-head"><h1>Correct and resubmit</h1></div>
+  <p class="muted">{{ settings.name }}. Files you do not replace are kept and are not read again.</p>
+  {% if replacement_label and not link %}
+    <form method="post" action="/vendors/{{ vendor.id }}/sample-replacement" class="sample-bar">
+      <span>Demo: this sample vendor has a renewed document.</span>
+      <button class="button">Attach the renewed sample {{ replacement_label|lower }}</button>
+    </form>
+  {% endif %}
+{% else %}
+  <div class="page-head"><h1>{{ 'Apply to become a vendor of ' ~ settings.name if apply else 'New vendor' }}</h1></div>
+  {% if apply and request.state.vendor|default(none) %}<p class="notice" role="status">Signed in as {{ request.state.vendor.name }}. This application is saved to your account. Company details from your last application are filled in; check them. Bank details are never filled in.</p>{% endif %}
+  {% if apply and reference %}<p class="muted long">Your reference: {{ reference }}</p>{% endif %}
+  {% if not apply %}
+  <form method="post" action="/new/sample" class="sample-bar">
+    <label for="sample">Sample vendor</label>
+    <select id="sample" name="sample">
+      {% for s in scenarios %}<option value="{{ s.id }}" {% if sample_id == s.id %}selected{% endif %}>{{ s.id }}. {{ s.menu_label }}</option>{% endfor %}
+    </select>
+    <button class="button">Load a sample</button>
+    {% if sample_id %}<span class="loaded" role="status">Sample {{ sample_id }} loaded with its documents. Check and submit.</span>{% endif %}
+  </form>
+  <form method="get" action="/new" class="org-bar">
+    <label for="org">Organisation</label>
+    <select id="org" name="org" data-submit>
+      {% for o in organisations %}<option value="{{ o.id }}" {% if o.id == settings.id %}selected{% endif %}>{{ o.name }} - {{ o.sector }}</option>{% endfor %}
+    </select>
+    <noscript><button class="button">Change</button></noscript>
+    <a href="/settings/{{ settings.id }}/form">Edit template</a>
+  </form>
+  {% endif %}
+{% endif %}
+
+{% if preview %}
+  <p class="banner preview-bar">Preview: this is what vendors see. Nothing can be submitted from here.
+    <a class="button small" href="/settings/{{ settings.id }}/form">Back to the form builder</a></p>
+{% endif %}
+
+<p class="notice">Demonstration: upload sample documents only.
+  {% if reads_locally() %}Documents are read on this server. The details of anything that must be fixed are sent to an outside AI service (Gemini) to word the email.
+  {% else %}Files are sent to an outside AI service to be read.{% endif %}</p>
+
+{% if errors %}<p class="alert" role="alert">Some things need attention. Nothing you typed was lost.</p>{% endif %}
+
+<form method="post" action="{{ action }}" enctype="multipart/form-data" id="vendor-form" data-org="{{ settings.id }}">
+  <input type="hidden" name="org" value="{{ settings.id }}">
+  <input type="hidden" name="sample_id" value="{{ sample_id }}">
+  {% if apply %}<input type="hidden" name="reference" value="{{ reference }}">{% endif %}
+
+  {% if vendor and fix_items %}
+    <section class="panel fix-first">
+      <h2>Fix these first</h2>
+      <ol>{% for item in fix_items %}<li>{% if item.vendor_problem %}{{ item.vendor_problem }}<span class="reason">How to fix: {{ item.vendor_request }}</span>{% else %}{{ item.vendor_request }}{% endif %}</li>{% endfor %}</ol>
+      <div class="grid">{% for name in first_fields %}{{ field(name) }}{% endfor %}</div>
+      {% if settings.ask_owners and 'owners' in first_fields %}{{ owners_block() }}{% endif %}
+      {% for row in slots if row.slot in first_slots %}{{ upload(row) }}{% endfor %}
+    </section>
+    <details class="rest" {% if errors %}open{% endif %}>
+      <summary>Change other details or replace other documents</summary>
+  {% endif %}
+
+  <fieldset>
+    <legend>Business</legend>
+    <div class="grid">
+      {% for name in ['legal_name', 'company_type', 'owner_name', 'role', 'category'] if name not in first_fields %}{{ field(name) }}{% endfor %}
+    </div>
+    <div class="ticks">
+      {% if uses.msme %}{{ tick('msme', 'Claims MSME (Udyam) status') }}{% endif %}
+      {% if uses.handles_data %}{{ tick('handles_data', 'Will handle our data') }}{% endif %}
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Tax and bank</legend>
+    <div class="grid">
+      {% for name in ['pan', 'gstin', 'account_number', 'ifsc'] if name not in first_fields %}{{ field(name) }}{% endfor %}
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Contact and people</legend>
+    <div class="grid">
+      {% for name in ['contact_name', 'contact_email'] if name not in first_fields %}{{ field(name) }}{% endfor %}
+      {% if settings.ask_directors %}
+      <div class="field" data-hide="proprietorship">
+        <label for="f-directors">Directors or partners</label>
+        <textarea id="f-directors" name="directors" rows="3">{{ values.directors }}</textarea>
+        <span class="hint">One name on each line</span>
+      </div>
+      {% endif %}
+      {% if uses.staff %}{{ text('staff_relationship', 'Relationship with our staff', 'Leave empty if none') }}{% endif %}
+    </div>
+    {% if settings.ask_owners and 'owners' not in first_fields %}{{ owners_block() }}{% endif %}
+  </fieldset>
+
+  {% for section, members in sections.items() %}
+    {% set shown = members|rejectattr('id', 'in', first_fields)|list %}
+    {% if shown %}
+      <fieldset>
+        <legend>{{ section }}</legend>
+        <div class="grid">{% for box in shown %}{{ custom_field(box) }}{% endfor %}</div>
+      </fieldset>
+    {% endif %}
+  {% endfor %}
+
+  <fieldset>
+    <legend>Documents</legend>
+    <p class="hint">PDF, JPG or PNG, up to 10 MB each (a PDF up to 20 pages). The list follows your answers above. A missing document does not stop you: it is reported in the result.</p>
+    {% for row in slots if row.slot not in first_slots %}{{ upload(row) }}{% endfor %}
+  </fieldset>
+
+  {% if vendor and fix_items %}</details>{% endif %}
+
+  <div class="submit-row">
+    {% if preview %}
+      {# no submit button at all, so pressing Enter in a box sends nothing either #}
+      <a class="button primary" href="/settings/{{ settings.id }}/form">Back to the form builder</a>
+      <a class="button" href="/new?org={{ settings.id }}">Try it with a test vendor</a>
+    {% else %}
+      <button class="button primary">{{ 'Resubmit and check again' if vendor else 'Submit and run checks' }}</button>
+    {% endif %}
+    {% if vendor %}<a href="{{ '/v/' ~ link if link else '/vendors/' ~ vendor.id }}">Cancel</a>{% endif %}
+  </div>
+</form>
+{% endblock %}

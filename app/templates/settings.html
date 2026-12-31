@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+{% block title %}Settings for {{ settings.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Organisation settings</h1>
+  <div class="actions">
+    <a class="button primary" href="/settings/{{ settings.id }}/form">Edit template</a>
+    {% if not request.state.user.org %}<a class="button" href="/organisations/new">New organisation</a>{% endif %}
+  </div>
+</div>
+<nav class="tabs" aria-label="Organisations">
+  {% for o in organisations %}<a href="/settings/{{ o.id }}" {% if o.id == settings.id %}aria-current="page"{% endif %}>{{ o.name }}</a>{% endfor %}
+</nav>
+<p class="muted">{{ settings.sector }}. Categories: {% for c in settings.categories %}{{ words(c)|lower }}{{ ', ' if not loop.last }}{% endfor %}.
+  {% if edited %}Edited here; differs from the template.{% else %}Using the template settings.{% endif %}
+  Changes apply to future runs. Each past run keeps the settings it used.
+  Staff login name: <code>{{ settings.id }}</code>.
+  <a href="/settings/{{ settings.id }}/audit">Audit trail of changes</a></p>
+{% if saved %}<p class="notice" role="status">Saved.</p>{% endif %}
+{% if created %}<p class="notice" role="status">Organisation created from the template. Change what it asks for below, or <a href="/new?org={{ settings.id }}">register its first vendor</a>.</p>{% endif %}
+{% if problems %}
+  <div class="alert" role="alert"><strong>Not saved.</strong><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+{% macro row_html(row) %}
+  {% set t = row.type %}{% set rule = row.rule %}
+  <div class="rule">
+    <div>
+      <label class="tick"><input type="checkbox" name="ask_{{ t }}" {% if row.enabled %}checked{% endif %} {% if row.core %}disabled{% endif %}>
+        <strong>{{ document_name(t) }}</strong></label>
+      <span class="hint">{{ row.when }}{% if row.core %} &middot; Core, locked on{% endif %}</span>
+    </div>
+    {% if not row.core %}
+      <label>If missing
+        <select name="missing_{{ t }}">
+          <option value="fix">Vendor must send it</option>
+          <option value="condition" {% if rule.missing == 'condition' %}selected{% endif %}>Approve with a condition</option>
+        </select>
+      </label>
+      <label class="grow">Condition text
+        <input name="condition_{{ t }}" value="{{ rule.condition or '' }}" maxlength="200">
+      </label>
+      <label class="narrow">Warn days
+        <input name="warn_{{ t }}" value="{{ rule.expiry_warn_days if rule.expiry_warn_days is defined and rule.expiry_warn_days is not none else '' }}" inputmode="numeric">
+      </label>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% if custom and request.state.user.role == 'admin' %}
+  <form class="inline-form" method="post" action="/settings/{{ settings.id }}/password">
+    <label>New staff password <input name="password" type="password" required minlength="8" maxlength="200" autocomplete="new-password"></label>
+    <button class="button">Set password</button>
+    <span class="hint">Replaces the old one and logs this organisation's staff out.</span>
+  </form>
+{% endif %}
+
+<section class="panel" aria-labelledby="connect-title">
+  <h2 id="connect-title">Connect your website</h2>
+  <p class="long">Vendors apply only with an invite. <a href="/invites?org={{ settings.id }}">Make an invite code</a> for each vendor you want to add.</p>
+  <p>API, for your own form: <a href="/docs">documentation</a>.
+    {% if key_created %}A key was created {{ when_text(key_created) }}.{% else %}No key yet.{% endif %}</p>
+  {% if new_key %}
+    <div class="alert" role="alert"><strong>Copy this key now. It is not shown again.</strong>
+      <code class="long">{{ new_key }}</code></div>
+  {% endif %}
+  {% if request.state.user.role != 'interviewer' %}
+    <form method="post" action="/settings/{{ settings.id }}/api-key" data-once>
+      <button class="button">{{ 'Replace the API key' if key_created else 'Create an API key' }}</button>
+      {% if key_created %}<span class="hint">The old key stops working at once.</span>{% endif %}
+    </form>
+  {% endif %}
+</section>
+
+<form method="post" action="/settings/{{ settings.id }}">
+  <fieldset>
+    <legend>Documents</legend>
+    <p class="hint">Warn days: a document that expires within this many days is sent back.</p>
+    {% for row in rows if not row.extra %}{{ row_html(row) }}{% endfor %}
+    <div class="ticks" role="group" aria-label="Accepted bank proof">
+      <strong>Accepted as bank proof:</strong>
+      <input type="hidden" name="bank_choice" value="yes">
+      {% for kind in ['bank_letter', 'cancelled_cheque'] %}
+        <label class="tick"><input type="checkbox" name="accept_{{ kind }}" {% if kind in settings.bank_proof_accepts %}checked{% endif %}> {{ document_name(kind) }}</label>
+      {% endfor %}
+    </div>
+    <details>
+      <summary>Ask for another document</summary>
+      {% for row in rows if row.extra %}{{ row_html(row) }}{% endfor %}
+    </details>
+  </fieldset>
+
+  <fieldset>
+    <legend>Optional checks</legend>
+    <label class="tick"><input type="checkbox" name="cert_enabled" {% if settings.checks.certificate_fits_work.enabled %}checked{% endif %}> <strong>Certificate fits the work</strong></label>
+    <div class="grid indented">
+      {% for category in settings.categories %}
+        <label class="field">Accepted standards for {{ words(category)|lower }}
+          <input name="accepted_{{ category }}" value="{{ settings.checks.certificate_fits_work.accepted.get(category, [])|join(', ') }}">
+        </label>
+      {% endfor %}
+    </div>
+    <label class="tick"><input type="checkbox" name="own_enabled" {% if settings.checks.ownership.enabled %}checked{% endif %}> <strong>Ownership</strong></label>
+    <div class="grid indented">
+      <label class="field">Highest share from listed countries (%)
+        <input name="own_max" value="{{ '%g' % settings.checks.ownership.max_percent }}" inputmode="decimal">
+      </label>
+      <label class="field">Listed countries, separated by commas
+        <textarea name="own_countries" rows="2">{{ settings.checks.ownership.countries|join(', ') }}</textarea>
+      </label>
+    </div>
+    <label class="tick"><input type="checkbox" name="staff_enabled" {% if settings.checks.staff_relationship.enabled %}checked{% endif %}> <strong>Relationship with staff</strong></label>
+  </fieldset>
+
+  <div class="submit-row"><button class="button primary">Save settings</button></div>
+</form>
+
+{% if edited %}
+<form method="post" action="/settings/{{ settings.id }}/restore">
+  <button class="button">{{ 'Restore the starting template' if custom else 'Restore the file defaults' }}</button>
+  <span class="hint">Everything changed since the start is undone, including in the form builder.</span>
+</form>
+{% endif %}
+
+<section aria-labelledby="core-title">
+  <h2 id="core-title">Core checks</h2>
+  <p class="muted">Always on for every organisation.</p>
+  <ul class="core">
+    {% for title, kind in core_checks %}<li><span>{{ title }} <span class="sub">{{ kind }}</span></span><span class="locked">Locked on</span></li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="narrow-page">
+  <h1>Log in</h1>
+  {% if problem %}<p class="alert" role="alert">{{ problem }}</p>{% endif %}
+  <form method="post" action="/login">
+    <input type="hidden" name="next" value="{{ next }}">
+    <fieldset>
+      <legend>I am a</legend>
+      <label><input type="radio" name="as" value="vendor" {% if as_vendor %}checked{% endif %}> Vendor</label>
+      <label><input type="radio" name="as" value="org" {% if not as_vendor %}checked{% endif %}> Organisation (staff)</label>
+    </fieldset>
+    <fieldset>
+      <legend>Your account</legend>
+      <label class="field">Email or login name
+        <input name="login" value="{{ login }}" required autocomplete="username" autocapitalize="none">
+      </label>
+      <label class="field">Password
+        <input name="password" type="password" required autocomplete="current-password">
+      </label>
+    </fieldset>
+    <button class="button primary">Log in</button>
+  </form>
+  <p>New here? <a href="/register/vendor">Create a vendor account</a> or <a href="/register">register your organisation</a>.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+# The IT requirements below are assumptions: the research did not confirm them.
+id: it_services
+name: Nimbus Software Services (demo)
+sector: IT services
+categories: [software_development, cloud_services, data_processing, it_support]
+documents:
+  - type: pan_card
+    when: {always: true}
+  - type: gst_certificate
+    when: {has_gst: true}
+  - type: bank_proof
+    when: {always: true}
+  - type: incorporation_certificate
+    when: {company_type: [private_limited, public_limited]}
+  - type: partnership_deed
+    when: {company_type: [partnership]}
+  - type: udyam_certificate
+    when: {msme: true}
+  - type: contract
+    when: {always: true}
+  - type: nda
+    when: {always: true}
+  - type: security_certificate
+    when: {handles_data: true}
+    expiry_warn_days: 30
+checks:
+  certificate_fits_work:
+    enabled: true
+    accepted:   # only used for the security certificate, so only when the vendor handles data
+      software_development: [ISO 27001]
+      cloud_services: [ISO 27001]
+      data_processing: [ISO 27001]
+      it_support: [ISO 27001]

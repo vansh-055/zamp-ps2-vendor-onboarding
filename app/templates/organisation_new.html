@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Register your organisation' if registering else 'New organisation' }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ 'Register your organisation' if registering else 'New organisation' }}</h1></div>
+<p class="muted">Build your own template from blank, or start from a ready one. Either way you can change it at any time.</p>
+{% if problem %}<div class="alert" role="alert"><strong>{{ 'Not registered.' if registering else 'Not created.' }}</strong> {{ problem }}</div>{% endif %}
+<form method="post" action="{{ '/register' if registering else '/organisations/new' }}" data-once>
+  <fieldset>
+    <legend>Organisation</legend>
+    <div class="grid">
+      <label class="field">Name
+        <input name="name" value="{{ typed.name }}" required maxlength="80">
+      </label>
+      <label class="field">Type of organisation
+        <input name="sector" value="{{ typed.sector }}" maxlength="60">
+        <span class="hint">For example Bakery or School.</span>
+      </label>
+      <label class="field">Categories of work, one on each line
+        <textarea name="categories" rows="4" maxlength="2000">{{ typed.categories }}</textarea>
+        <span class="hint">What vendors supply, for example Flour. Needed for a blank template.</span>
+      </label>
+      <label class="field">Start from
+        <select name="template" required>
+          <option value="blank">Blank: build my own</option>
+          <optgroup label="Ready-made">
+            {% for t in templates_list %}<option value="{{ t.id }}" {% if t.id == typed.template %}selected{% endif %}>{% if t.id == 'ocr_test' %}Basic form: PAN, GST and bank proof{% else %}{{ t.sector }} (like {{ t.name }}){% endif %}</option>{% endfor %}
+          </optgroup>
+          {% if own_templates %}
+          <optgroup label="Your templates">
+            {% for t in own_templates %}<option value="{{ t.id }}" {% if t.id == typed.template %}selected{% endif %}>{{ t.name }} ({{ t.sector }})</option>{% endfor %}
+          </optgroup>
+          {% endif %}
+        </select>
+        <span class="hint">With a ready one, leave type and categories empty to keep its own.</span>
+      </label>
+      <label class="field">Staff password
+        <input name="password" type="password" minlength="8" maxlength="200" autocomplete="new-password" {% if registering %}required{% endif %}>
+        <span class="hint">At least 8 characters. {{ 'Your' if registering else 'Its' }} staff log in with it; only a hash is stored.</span>
+      </label>
+    </div>
+  </fieldset>
+  <div class="actions"><button class="button primary">{{ 'Register' if registering else 'Create organisation' }}</button><a href="{{ '/login' if registering else '/settings' }}">{{ 'Already registered? Log in' if registering else 'Cancel' }}</a></div>
+</form>
+{% endblock %}

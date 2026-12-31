@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Outbox{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Outbox</h1></div>
+<p class="muted">Emails wait here for approval inside this app; in production an email service would send them from a shared address.</p>
+
+{% if not request.state.user.org %}
+  <form class="filters" method="get" action="/outbox">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <label>Organisation
+      <select name="org" data-submit>
+        <option value="">All organisations</option>
+        {% for o in organisations %}<option value="{{ o.id }}" {% if org == o.id %}selected{% endif %}>{{ o.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <noscript><button class="button">Apply</button></noscript>
+  </form>
+{% endif %}
+
+<nav class="tabs" aria-label="Emails">
+  {% for key, info in tabs.items() %}<a href="/outbox?tab={{ key }}&amp;org={{ org }}" {% if tab == key %}aria-current="page"{% endif %}>{{ info[1] }} ({{ emails[key]|length }})</a>{% endfor %}
+</nav>
+
+{% if not emails[tab] %}
+  <div class="empty"><p>{{ {'waiting': 'No email is waiting for review.', 'sent': 'Nothing has been sent yet.', 'replaced': 'No draft has been replaced.'}[tab] }}</p></div>
+{% else %}
+  <table class="stack">
+    <thead><tr><th>Vendor</th><th>Organisation</th><th>Subject</th><th>{{ 'Sent' if tab == 'sent' else 'Drafted' }}</th></tr></thead>
+    <tbody>
+      {% for e in emails[tab] %}
+        <tr>
+          <td data-label="Vendor"><a href="/outbox/{{ e.id }}"><strong>{{ e.legal_name }}</strong></a><span class="sub">To {{ e.recipient }}</span></td>
+          <td data-label="Organisation">{{ names.get(e.org_id, e.org_id) }}</td>
+          <td data-label="Subject">{{ e.subject }}</td>
+          <td data-label="{{ 'Sent' if tab == 'sent' else 'Drafted' }}" class="nowrap">{{ when_text(e.sent_at or e.created_at) }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+
+{% if holds %}
+  <section aria-labelledby="holds-title">
+    <h2 id="holds-title">Holds to clear ({{ holds|length }})</h2>
+    <ul class="history">
+      {% for v in holds %}<li><a href="/vendors/{{ v.id }}">{{ v.legal_name }}</a><span class="muted">{{ names.get(v.org_id, v.org_id) }}</span><span class="reason">{{ v.main_reason }}</span></li>{% endfor %}
+    </ul>
+  </section>
+{% endif %}
+{% endblock %}

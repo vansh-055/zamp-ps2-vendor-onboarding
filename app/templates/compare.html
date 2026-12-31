@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, vendor_badge %}
+{% block title %}Compare {{ vendor.legal_name }}{% endblock %}
+
+{% macro table(rows) %}
+  <table class="stack compare">
+    <thead><tr><th>Check</th>{% for side in sides %}<th>{{ side.organisation }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <th scope="row">{{ row.title }}</th>
+          {% for result in row.cells %}
+            <td data-label="{{ sides[loop.index0].organisation }}">
+              {% if result %}{% set state = result_state(result) %}{{ badge(state[0], state[1]) }}<span class="reason">{{ result.reason }}</span>
+              {% else %}<span class="muted">Not checked</span>{% endif %}
+            </td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endmacro %}
+
+{% block content %}
+<p class="crumbs"><a href="/vendors/{{ vendor.id }}">{{ vendor.legal_name }}</a> / Compare</p>
+<h1>Same vendor, two organisations</h1>
+<p class="muted">PAN {{ vendor.pan }}.
+  {% if same_files %}The attached documents are identical files in both applications.
+  {% else %}The attached files are not all the same.{% endif %}
+  {% if form_differences %}Form answers that differ: {% for f in form_differences %}{{ words(f) if f in ['pan', 'gstin', 'ifsc'] else words(f)|lower }}{{ ', ' if not loop.last }}{% endfor %}.
+  {% else %}The form answers are the same.{% endif %}
+  The rules differ because each organisation has its own settings.</p>
+
+<div class="two sides">
+  {% for side in sides %}
+    <section class="panel summary {{ status_key(side.vendor) }}">
+      <h2>{{ side.organisation }}</h2>
+      <p>{{ vendor_badge(side.vendor) }} {{ headline(side.vendor.summary, status_key(side.vendor)) }}</p>
+      {% if side.decision %}{% for c in side.decision.conditions %}<p>Condition: {{ c }}</p>{% endfor %}{% endif %}
+      <p><a href="/vendors/{{ side.vendor.id }}">{{ vendor_code(side.vendor.id) }}: {{ side.vendor.legal_name }}</a></p>
+    </section>
+  {% endfor %}
+</div>
+
+<h2>What changes the outcome</h2>
+{% if groups.differs %}{{ table(groups.differs) }}
+{% else %}<p class="muted">No check failed in one organisation and not the other.</p>{% endif %}
+
+<details>
+  <summary>Checked by only one organisation ({{ groups.one_side|length }})</summary>
+  {{ table(groups.one_side) }}
+</details>
+<details>
+  <summary>Same result in both ({{ groups.same|length }})</summary>
+  {{ table(groups.same) }}
+</details>
+{% endblock %}

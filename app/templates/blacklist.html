@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Blacklist{% endblock %}
+{% block content %}
+<h1>Blacklist</h1>
+<p class="muted">A matching PAN is rejected. A matching bank account, director or similar name is held for a reviewer. Demo entries, shared by all organisations.</p>
+{% if not entries %}<div class="empty"><p>The blacklist is empty.</p></div>{% else %}
+<table class="stack">
+  <thead><tr><th>Entry</th><th>PAN</th><th>Bank account</th><th>Directors</th><th>Reason</th></tr></thead>
+  <tbody>
+    {% for e in entries %}
+      <tr>
+        <td data-label="Entry"><strong>{{ e.legal_name }}</strong><span class="sub">{{ e.vendor_id }}</span></td>
+        <td data-label="PAN">{{ e.pan }}</td>
+        <td data-label="Bank account">{{ e.account_number or '-' }}</td>
+        <td data-label="Directors">{{ e.directors|join(', ') or '-' }}</td>
+        <td data-label="Reason">{{ e.reason or '-' }}</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

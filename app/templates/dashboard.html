@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, vendor_badge %}
+{% block title %}Vendors{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Vendors</h1>
+  <a class="button primary" href="/new">New vendor</a>
+</div>
+
+{% if total == 0 %}
+  <div class="empty">
+    <p><strong>No vendors yet.</strong></p>
+    <p>Add a vendor, or open New vendor and load one of the sample vendors.</p>
+    <a class="button primary" href="/new">New vendor</a>
+  </div>
+{% else %}
+  <ul class="counts" aria-label="Vendors by status">
+    <li><a href="/?org={{ filters.org }}" {% if not filters.status %}aria-current="true"{% endif %}><b>{{ in_org }}</b> All</a></li>
+    {% for key, label in STATUS_LABELS.items() %}
+      {% if key != 'processing' or counts[key] %}
+      <li><a href="/?org={{ filters.org }}&amp;status={{ key }}" {% if filters.status == key %}aria-current="true"{% endif %}>
+        <b>{{ counts[key] }}</b> {{ badge(key, label) }}</a></li>
+      {% endif %}
+    {% endfor %}
+  </ul>
+
+  <form class="filters" method="get" action="/">
+    <label>Organisation
+      <select name="org" data-submit>
+        <option value="">All organisations</option>
+        {% for o in organisations %}<option value="{{ o.id }}" {% if filters.org == o.id %}selected{% endif %}>{{ o.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Status
+      <select name="status" data-submit>
+        <option value="">Any status</option>
+        {% for key, label in STATUS_LABELS.items() %}<option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Waiting on
+      <select name="waiting" data-submit>
+        <option value="">Anyone</option>
+        {% for key in ['vendor', 'reviewer', 'nobody'] %}<option value="{{ key }}" {% if filters.waiting == key %}selected{% endif %}>{{ WAITING_LABELS[key] }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="grow">Search name, PAN or number
+      <input type="search" name="q" value="{{ filters.q }}">
+    </label>
+    <button class="button">Apply</button>
+    {% if filters.org or filters.status or filters.waiting or filters.q %}<a href="/">Clear filters</a>{% endif %}
+  </form>
+
+  {% if not vendors %}
+    <div class="empty"><p>No vendor matches these filters.</p><a href="/">Show all vendors</a></div>
+  {% else %}
+  <table class="stack vendors">
+    <thead><tr><th>Vendor</th><th>Organisation</th><th>Status</th><th>Waiting on</th><th>Main reason</th><th>Last updated</th></tr></thead>
+    <tbody>
+    {% for v in vendors %}
+      <tr>
+        <td data-label="Vendor"><a href="/vendors/{{ v.id }}"><strong>{{ v.legal_name }}</strong></a>
+          <span class="sub">{{ vendor_code(v.id) }} &middot; PAN {{ v.pan }}</span>
+          {% if v.also_elsewhere %}<a class="sub" href="/compare/{{ v.id }}">Compare across organisations</a>{% endif %}</td>
+        <td data-label="Organisation">{{ v.organisation }}</td>
+        <td data-label="Status">{{ vendor_badge(v) }}{% if v.email_state %}<span class="sub">{{ v.email_state }}</span>{% endif %}</td>
+        <td data-label="Waiting on">{{ WAITING_LABELS[waiting_key(v)] }}</td>
+        <td data-label="Main reason"><span class="clamp">{{ v.main_reason or '-' }}</span></td>
+        <td data-label="Last updated" class="nowrap">{{ when_text(v.updated_at) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if not request.state.user.org %}<p class="footer-link"><a href="/reset">Reset demo data</a></p>{% endif %}
+{% endif %}
+{% if processing %}<div data-refresh="3"></div>{% endif %}
+{% endblock %}

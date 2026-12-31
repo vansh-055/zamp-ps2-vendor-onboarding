@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+{% block title %}Your application{% endblock %}
+{% block content %}
+<div class="narrow-page">
+  <p class="crumbs">Your application to {{ organisation }}</p>
+  <h1>{{ vendor.legal_name }}</h1>
+  <p class="hint">This page is private to you. Keep its address to come back to it, and do not share it.</p>
+  {% if vendor.reference %}<p class="hint long">Your reference: {{ vendor.reference }}</p>{% endif %}
+
+  {% if vendor.status == 'processing' %}
+    <p class="panel">{{ badge('processing', 'Being checked') }} We are checking what you sent. This page updates by itself.</p>
+    <div data-refresh="4"></div>
+  {% elif not email %}
+    <p class="panel">{{ badge('processing', 'Being reviewed') }} Our team is reviewing your application. Our reply will appear here.</p>
+    <div data-refresh="30"></div>
+  {% else %}
+    <p>{% set key = status_key(vendor) %}{{ badge(key, STATUS_LABELS[key]) }}</p>
+    <section aria-labelledby="email-title">
+      <h2 id="email-title">{{ email.subject }}</h2>
+      <p class="hint">Sent {{ when_text(email.sent_at) }}</p>
+      <pre class="letter">{{ email.body }}</pre>
+    </section>
+    {% if items %}
+      <section aria-labelledby="fix-title">
+        <h2 id="fix-title">What to fix</h2>
+        <ol class="todo">{% for item in items %}<li>{% if item.vendor_problem %}{{ item.vendor_problem }}<span class="reason">How to fix: {{ item.vendor_request }}</span>{% else %}{{ item.vendor_request }}{% endif %}</li>{% endfor %}</ol>
+        <a class="button primary" href="/v/{{ token }}/resubmit">Correct and resubmit</a>
+      </section>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

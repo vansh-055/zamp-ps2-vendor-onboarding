@@ -1,0 +1,35 @@
+# Render Blueprint, free plan. The free plan has no persistent disk, so the database is
+# lost on every restart and the demo vendors are copied back from demo_data/.
+services:
+  - type: web
+    name: vendor-onboarding
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && lit models pull ocria-nano
+    startCommand: python -m app.web
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: PORT
+        value: "10000"
+      # the OCR model is downloaded during the build, into the project so that it is kept
+      - key: LITEPARSE_MODEL_DIR
+        value: "/opt/render/project/src/.ocr_models"
+      - key: ZAMPA_READER
+        value: "ocr"
+      - key: ZAMPA_TRUST_PROXY
+        value: "1"
+      - key: ZAMPA_LOAD_DEMO
+        value: "1"
+      # secrets: Render asks for these values; they are never written in this file
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ZAMPA_ADMIN_PASSWORD
+        sync: false
+      - key: ZAMPA_INTERVIEWER_PASSWORD
+        sync: false
+      - key: ZAMPA_PASSWORD_HOSPITAL
+        sync: false

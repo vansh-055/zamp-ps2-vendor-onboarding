@@ -1,0 +1,20 @@
+# local data and generated files (demo_data/ is meant to be committed)
+data/
+samples/output/
+__pycache__/
+.pytest_cache/
+.venv/
+
+# secrets
+.env
+
+# not ours to publish
+asa-case-study.pdf
+
+# working notes, kept on this computer only
+PLAN.md
+vendor-registration-research.md
+
+.ocr_models/
+AI-BRIEF.md
+experiments/cheque_vlm/venv/

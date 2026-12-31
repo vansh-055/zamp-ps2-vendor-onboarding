@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Checking {{ vendor.legal_name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/vendors/{{ vendor.id }}">{{ vendor.legal_name }}</a> / Run</p>
+<div class="page-head">
+  <h1>{{ vendor.legal_name }}</h1>
+  <a class="button" href="/vendors/{{ vendor.id }}?run={{ run.id }}">Open vendor page</a>
+</div>
+<p class="muted">{{ run.trigger }}, {{ when_text(run.started_at) }}</p>
+<div id="progress" data-url="/runs/{{ run.id }}/progress">
+  {% include "_progress.html" %}
+</div>
+<noscript><p>Reload the page to see progress.</p></noscript>
+{% endblock %}

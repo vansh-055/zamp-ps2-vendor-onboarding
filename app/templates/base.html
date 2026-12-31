@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Vendor onboarding{% endblock %} - Vendor onboarding</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="top">
+    {# the pages a vendor sees lead nowhere else #}
+    {% set vendor_side = request.url.path.startswith('/apply/') or request.url.path.startswith('/invite/') or request.url.path.startswith('/v/') %}
+    {% if vendor_side %}<span class="brand">Vendor onboarding</span>
+    {% else %}<a class="brand" href="/">Vendor onboarding</a>{% endif %}
+    {% set user = None if vendor_side else request.state.user|default(none) %}
+    {% if user %}
+    <nav aria-label="Main">
+      {% set path = request.url.path %}
+      <a href="/" {% if path == '/' %}aria-current="page"{% endif %}>Vendors</a>
+      {% set counts = waiting_counts(request) %}
+      {% set waiting = counts.emails + counts.holds %}
+      <a href="/outbox" {% if path.startswith('/outbox') %}aria-current="page"{% endif %}>Outbox
+        <span class="count" data-count="{{ waiting }}" {% if not waiting %}hidden{% endif %}
+              title="{{ counts.emails }} to review, {{ counts.holds }} with holds">{{ waiting }}</span></a>
+      <a href="/invites" {% if path.startswith('/invites') %}aria-current="page"{% endif %}>Invite vendor</a>
+      <a href="/new" {% if path.startswith('/new') %}aria-current="page"{% endif %}>New vendor</a>
+      <a href="/settings" {% if path.startswith('/settings') %}aria-current="page"{% endif %}>Settings</a>
+      {% if not user.org %}<a href="/blacklist" {% if path == '/blacklist' %}aria-current="page"{% endif %}>Blacklist</a>
+      <a href="/organisations/new" {% if path == '/organisations/new' %}aria-current="page"{% endif %}>Register organisation</a>{% endif %}
+    </nav>
+    {% if user.name != 'local user' %}
+      <form class="logout" method="post" action="/logout">
+        <span>{{ user.name }}</span> <button class="button small">Log out</button>
+      </form>
+    {% endif %}
+    {% elif request.state.vendor|default(none) %}
+    <nav aria-label="Main">
+      <a href="/account" {% if request.url.path == '/account' %}aria-current="page"{% endif %}>My applications</a>
+    </nav>
+    <form class="logout" method="post" action="/logout">
+      <span>{{ request.state.vendor.name }}</span> <button class="button small">Log out</button>
+    </form>
+    {% elif not vendor_side %}
+    <nav aria-label="Main">
+      <a href="/" {% if request.url.path == '/' %}aria-current="page"{% endif %}>Home</a>
+      <a href="/login" {% if request.url.path == '/login' %}aria-current="page"{% endif %}>Log in</a>
+      <a href="/signup" {% if request.url.path in ('/signup', '/register', '/register/vendor') %}aria-current="page"{% endif %}>Sign up</a>
+    </nav>
+    {% endif %}
+  </header>
+  <main id="main">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

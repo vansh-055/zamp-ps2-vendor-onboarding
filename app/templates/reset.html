@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Reset demo data{% endblock %}
+{% block content %}
+<h1>Reset demo data</h1>
+{% if demo %}<p class="notice">This is a hosted demo: afterwards the prepared demo vendors are put back.</p>{% endif %}
+<p>This deletes all {{ count }} vendors, their uploaded files and history, removes added organisations, and restores the default settings and blacklist. It cannot be undone.</p>
+<form method="post" action="/reset" class="actions">
+  <input type="hidden" name="confirm" value="yes">
+  <button class="button danger">Yes, delete everything</button>
+  <a href="/">Cancel</a>
+</form>
+{% endblock %}

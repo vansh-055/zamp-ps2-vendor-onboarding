@@ -1,0 +1,83 @@
+{% from "_macros.html" import badge, check_groups, check_item %}
+<div data-run-state="{{ run.state }}">
+  <p class="run-status" role="status">
+    {% if run.state == 'running' %}<span class="spinner" aria-hidden="true"></span> Running the checks
+    {% elif run.state == 'done' %}Finished in {{ duration(run.started_at, run.finished_at) }}
+    {% else %}Did not finish{% endif %}
+  </p>
+
+  {% if run.state in ['error', 'interrupted'] %}
+    <section class="panel decision pending" data-key="decision">
+      <h2>{{ badge('pending', 'Pending') }} Waiting on a reviewer</h2>
+      <p>{{ run.error }}</p>
+    </section>
+  {% elif decision %}
+    <section class="panel decision {{ 'conditional' if decision.status == 'approved' and decision.conditions else decision.status }}" data-key="decision">
+      {% set key = 'conditional' if decision.status == 'approved' and decision.conditions else decision.status %}
+      <h2>{{ badge(key, STATUS_LABELS[key]) }} {{ headline(decision.summary, key) }}</h2>
+      {% if decision.conditions %}<ul>{% for c in decision.conditions %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+      <p><strong>Waiting on:</strong>
+        {% if vendor.unsent and run.state == 'done' %}reviewer, to send the email{% elif decision.needs_vendor and decision.needs_reviewer %}vendor and reviewer{% elif decision.needs_vendor %}vendor{% elif decision.needs_reviewer %}reviewer{% else %}nobody{% endif %}</p>
+      {% if run.state == 'done' %}<p>The email to the vendor is drafted and awaits approval.</p>{% endif %}
+      <a class="button primary" href="/vendors/{{ vendor.id }}#message">Review the email</a>
+    </section>
+
+    {% set problems = [] %}
+    {% for group in groups %}{% for position, result in group.results %}
+      {% if result.status == 'failed' %}{% set _ = problems.append((position, result)) %}{% endif %}
+    {% endfor %}{% endfor %}
+    {% if problems %}
+      <section aria-labelledby="problems-title">
+        <h2 id="problems-title">Failed checks ({{ problems|length }})</h2>
+        <ul class="checks">{% for position, result in problems %}{{ check_item(position, result, true, 'problem') }}{% endfor %}</ul>
+      </section>
+    {% endif %}
+  {% endif %}
+
+  <div class="run-layout">
+    <section aria-labelledby="stages-title">
+      <h2 id="stages-title">Stages</h2>
+      <ol class="timeline">
+        {% for stage in stages %}
+          <li class="{{ stage.status }}">
+            <span class="step">{{ stage.number }}</span>
+            <div>
+              <span class="stage-name">{{ stage.name }}</span>
+              <span class="stage-meta">{{ {'waiting': 'Waiting', 'running': 'Running', 'done': 'Done', 'failed': 'Failed'}[stage.status] }}{% if stage.finished_at %} &middot; {{ duration(stage.started_at, stage.finished_at) }}{% endif %}</span>
+              {% if stage.message %}<span class="reason">{{ stage.message }}</span>{% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+
+    <div>
+      <section aria-labelledby="docs-title">
+        <h2 id="docs-title">Documents</h2>
+        {% if documents %}
+          <ul class="doc-progress">
+            {% for d in documents %}
+              <li>
+                <span>{{ document_name(d.declared_type, added) }} <span class="sub">{{ d.filename }}</span></span>
+                <span class="doc-state {{ d.status }}">
+                  {% if d.status == 'reading' %}<span class="spinner" aria-hidden="true"></span> Reading
+                  {% elif d.status == 'waiting' %}Waiting
+                  {% elif d.status == 'failed' %}{{ badge('pending', 'Could not read') }}
+                  {% elif d.reading and d.reading.reused %}Reused earlier reading
+                  {% else %}Read{% endif %}
+                </span>
+                {% if d.status == 'failed' or (d.status == 'reading' and d.message != 'Reading') %}<span class="reason wide">{{ d.message }}</span>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% elif stages[0].status == 'done' %}<p class="muted">No files were attached.</p>
+        {% else %}<p class="muted">Waiting.</p>{% endif %}
+      </section>
+
+      <section aria-labelledby="checks-title">
+        <h2 id="checks-title">Checks</h2>
+        {{ check_groups(groups, live=true) }}
+      </section>
+    </div>
+  </div>
+</div>
