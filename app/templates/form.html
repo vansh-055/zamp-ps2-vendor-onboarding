@@ -155,7 +155,7 @@
 {% endif %}
 
 <p class="notice">Demonstration: upload sample documents only.
-  {% if reads_locally() %}Documents are read on this server. The details of anything that must be fixed are sent to an outside AI service (Gemini) to word the email.
+  {% if reads_locally() %}Documents are read on this server and the email is written by rules: nothing is sent to an outside service.
   {% else %}Files are sent to an outside AI service to be read.{% endif %}</p>
 
 {% if errors %}<p class="alert" role="alert">Some things need attention. Nothing you typed was lost.</p>{% endif %}

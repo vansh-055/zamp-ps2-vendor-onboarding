@@ -8,7 +8,7 @@
     {% if email.state == 'sent' %}{{ badge('approved', 'Sent') }} Recorded as sent {{ when_text(email.sent_at) }}. It now shows on the vendor's private page. {{ outbox_notice }}
     {% elif email.state == 'replaced' %}{{ badge('skipped', 'Replaced') }} A newer result or draft took its place. It cannot be sent.
     {% else %}{{ badge('pending', 'Awaiting approval') }} Read it, edit if needed, then send. {{ outbox_notice }}{% endif %}
-    {{ 'Written by AI and checked by code.' if email.source == 'ai' else 'Fixed wording.' }}
+    Written by code, with fixed wording.
   </p>
   {% if email.note %}<p class="alert">{{ email.note }}</p>{% endif %}
   {% if email.state == 'draft' and is_latest %}

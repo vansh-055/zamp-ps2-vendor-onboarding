@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 from layouts import all_pictures
-from web_helpers import app_data, fake_ai, sample_folder, submit  # noqa: F401
+from web_helpers import app_data, sample_folder, submit  # noqa: F401
 
 from app import pipeline, reader, settings, store, web, writer
 from app.audit import events
@@ -18,7 +18,6 @@ def local(tmp_path, monkeypatch):
     """A fresh database, the real local reader and a fake email writer."""
     monkeypatch.delenv("ZAMPA_READER", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.setattr(writer, "ask_ai", fake_ai)
     store.init()
     yield TestClient(web.app, base_url="http://127.0.0.1", follow_redirects=False,
                      headers={"Origin": "http://127.0.0.1"})

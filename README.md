@@ -28,7 +28,7 @@ flowchart TD
     B --> C[AI reads each PDF into fields]
     C --> D[Code runs the checks]
     D --> E[Code decides: approved, pending or rejected]
-    E --> F[AI drafts the email, code checks the draft]
+    E --> F[Code writes the email, a person approves it]
     F --> G[Outbox: a person edits and approves]
     G --> H[Vendor's private page shows the email]
     H -->|something to fix| I[Vendor resubmits]
@@ -42,7 +42,7 @@ flowchart TD
 | Read a PDF into fields (name, PAN, account, dates, stamp) | AI (Gemini) | Layouts differ too much for fixed rules |
 | Every check | Plain Python functions (`app/checks.py`) | The same input gives the same answer, and it can be explained |
 | The decision | Plain Python (`app/decide.py`) | A model must not be able to talk its way to "approved" |
-| Wording the problems in the email | AI | Friendlier than a list of rule names |
+| Wording the problems in the email | Code | Fixed, plain wording that never teaches how to beat a rule |
 | The status sentence, and checking the draft | Code (`app/writer.py`) | The draft is thrown away if it adds a number, date, link or item |
 | Sending | A person clicks | Nothing goes out on its own |
 
@@ -62,7 +62,6 @@ The reader is not told what the form says, so it cannot "confirm" it. The writer
 | Wrong kind of file, or unreadable | Vendor asked for the right or a clearer copy |
 | The AI is busy while reading | Tried up to three more times. The live run says so |
 | The AI fails while reading | Pending, for a person. Never approved |
-| The AI fails or misbehaves while writing | Fixed wording is used and the reviewer is told |
 | Same vendor twice in one organisation | Held as a duplicate |
 | Reviewer clears a hold, then the evidence changes | The hold comes back |
 | Double click on send | One send |
@@ -113,7 +112,7 @@ python -m app.web
 
 Open http://127.0.0.1:8000. With no passwords set there is no login, and the app answers only your own computer.
 
-Tests use a fake AI and no network: `python -m pytest`
+Tests use no network: `python -m pytest`
 
 | Setting | What it does |
 |---|---|
@@ -130,7 +129,7 @@ Tests use a fake AI and no network: `python -m pytest`
 
 ## Where things are
 
-`app/checks.py` checks, `app/decide.py` decision, `app/reader.py` and `app/writer.py` the two AI jobs, `app/pipeline.py` the eight stages, `app/web.py` and `app/api.py` the screens and API, `app/auth.py` access, `settings/` one file per organisation.
+`app/checks.py` checks, `app/decide.py` decision, `app/reader.py` reads documents and `app/writer.py` writes the email (by rules), `app/pipeline.py` the eight stages, `app/web.py` and `app/api.py` the screens and API, `app/auth.py` access, `settings/` one file per organisation.
 
 ## Limits
 

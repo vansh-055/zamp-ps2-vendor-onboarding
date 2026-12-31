@@ -26,5 +26,4 @@ def read(path, declared_type):
 
 web_helpers.build_samples(Path(tempfile.mkdtemp()))
 reader.read_document = read
-writer.ask_ai = web_helpers.fake_ai
 web.main()

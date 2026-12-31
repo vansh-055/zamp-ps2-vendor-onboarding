@@ -9,7 +9,7 @@ import pytest
 from engine_helpers import TODAY, make_doc, make_documents, make_form, one, results
 from fastapi.testclient import TestClient
 from layouts import sheet
-from web_helpers import app_data, as_vendor, fake_ai, sample_folder  # noqa: F401
+from web_helpers import app_data, as_vendor, sample_folder  # noqa: F401
 
 from app import auth, checks, extract, pipeline, store, web, writer
 from app.engine import evaluate
@@ -255,7 +255,6 @@ def picture(*lines) -> bytes:
 def local(tmp_path, monkeypatch):
     monkeypatch.delenv("ZAMPA_READER", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.setattr(writer, "ask_ai", fake_ai)
     store.init()
     yield TestClient(web.app, base_url="http://127.0.0.1", follow_redirects=False,
                      headers={"Origin": "http://127.0.0.1"})

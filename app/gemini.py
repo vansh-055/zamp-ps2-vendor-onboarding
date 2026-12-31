@@ -1,4 +1,4 @@
-"""How this app reaches Gemini. Shared by reader.py (reads documents) and writer.py (drafts emails)."""
+"""How this app reaches Gemini. Used by reader.py, to read documents when ZAMPA_READER=gemini."""
 
 import os
 

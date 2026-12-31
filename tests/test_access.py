@@ -401,9 +401,7 @@ def test_ai_calls_per_day(monkeypatch, tmp_path):
     monkeypatch.setenv("GEMINI_API_KEY", "not-a-real-key")
     assert store.count_ai_call() and not store.count_ai_call()
 
-    # neither the writer nor the reader reaches the service once the limit is used up
-    with pytest.raises(writer.WriteProblem, match="limit"):
-        writer._call_ai(None, {})
+    # the reader does not reach the service once the limit is used up
     path = tmp_path / "a.pdf"
     path.write_bytes(b"%PDF-1")
     assert "limit" in reader.read_document(path, "pan_card").error

@@ -33,7 +33,7 @@ def test_every_step_from_submission_to_sending(app_data):
     pipeline.reject(vendor_id, "Changed our mind", "hospital")
 
     found = kinds(vendor_id)
-    for what in ["submission", "file", "run_started", "ai_read", "check", "decision", "ai_draft", "draft",
+    for what in ["submission", "file", "run_started", "ai_read", "check", "decision", "draft",
                  "edited", "approved", "sent", "cleared", "reading_reused", "rejected"]:
         assert what in found, what
     events = {e["what"]: e for e in audit.events(vendor_id)}
@@ -43,20 +43,8 @@ def test_every_step_from_submission_to_sending(app_data):
     assert {"purpose", "model", "prompt_version"} <= first["ai_read"]["input"].keys()
     assert {"success", "seconds"} <= first["ai_read"]["output"].keys()
     assert first["decision"]["output"]["rule applied"]
-    assert first["ai_draft"]["input"]["sent"]["items"]
-    assert first["ai_draft"]["output"]["accepted_by_our_checks"] is True
     assert first["edited"]["output"]["message"] == "New text"
     assert events["rejected"]["output"]["reviewer's reason (internal)"] == "Changed our mind"
-
-
-def test_refused_and_failed_ai_calls_are_recorded(app_data, monkeypatch):
-    def broken(payload):
-        raise writer.WriteProblem("The AI service did not answer.")
-
-    monkeypatch.setattr(writer, "ask_ai", broken)
-    vendor_id, _ = submit(app_data, "2")
-    call = next(e for e in audit.events(vendor_id) if e["what"] == "ai_draft")
-    assert call["output"]["success"] is False and "could not" in call["title"]
 
 
 @pytest.mark.parametrize("chosen", SCENARIOS, ids=[s.id for s in SCENARIOS])

@@ -38,14 +38,6 @@ def fake_read(path, declared_type) -> ReadDocument:
                         fields=fields, error=None if fields else "The fake reader does not know this file.")
 
 
-def fake_ai(payload) -> writer.Draft:
-    """A well-behaved draft that repeats each request, so tests never need the network."""
-    items = [writer.Item(id=item["id"], problem=item["problem"], how_to_fix=item["fix"])
-             for item in payload["items"]]
-    return writer.Draft(subject="About your registration", opening="A few things need your attention.",
-                        items=items, closing="Thank you.")
-
-
 @pytest.fixture(scope="session")
 def sample_folder(tmp_path_factory):
     folder = tmp_path_factory.mktemp("samples")
@@ -60,7 +52,6 @@ def app_data(tmp_path, monkeypatch, sample_folder):
     monkeypatch.setenv("ZAMPA_READER", "gemini")
     monkeypatch.setenv("ZAMPA_DB", str(tmp_path / "test.db"))
     monkeypatch.setattr(reader, "read_document", fake_read)
-    monkeypatch.setattr(writer, "ask_ai", fake_ai)
     store.init()
     yield sample_folder
     for thread in pipeline.threads.values():

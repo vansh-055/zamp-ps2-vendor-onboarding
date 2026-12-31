@@ -149,18 +149,7 @@ def save_draft(vendor_id: int, run_id: int, form: VendorForm, email):
 
 
 def record_draft(vendor_id: int, run_id: int, email):
-    call = dict(email.ai_call)
-    if call:
-        answered = "answer" in call
-        accepted = call.get("accepted_by_our_checks")
-        title = ("The AI drafted the email and our checks accepted it" if accepted
-                 else "The AI drafted the email but our checks refused it" if answered
-                 else "The AI could not draft the email")
-        asked = {key: call.pop(key) for key in ("purpose", "model", "prompt_version", "sent")}
-        audit.record("ai_draft", title, AI, vendor_id=vendor_id, run_id=run_id,
-                     given=asked, result={"success": answered, **call})
-    written_by = "the AI" if email.source == "ai" else "code, with fixed wording"
-    audit.record("draft", f"Email drafted by {written_by}. It waits in the outbox for approval",
+    audit.record("draft", "Email drafted by code, with fixed wording. It waits in the outbox for approval",
                  vendor_id=vendor_id, run_id=run_id,
                  result={"subject": email.subject, "message": email.body, "note": email.note})
 
@@ -173,7 +162,6 @@ def draft_again(vendor_id: int, who: str = ""):
         raise NotAllowed("There is no result to write about yet. Run the checks again.")
     form = store.get_submission(run["submission_id"])["form"]
     organisation = store.get_settings(vendor["org_id"]).name
-    # the AI is asked outside the lock, so other people are not kept waiting
     email = writer.draft_email(form, organisation, Decision.model_validate_json(run["decision_json"]))
     with start_lock:
         check_open(vendor_id)
@@ -326,12 +314,11 @@ def run_stages(run_id: int):
     store.finish_stage(run_id, 7, decision.summary)
 
     store.start_stage(run_id, 8)
-    email = writer.draft_email(submission["form"], settings.name, decision)  # never raises
+    email = writer.draft_email(submission["form"], settings.name, decision)
     store.update_run(run_id, decision_json=decision.model_dump_json())
     save_draft(vendor["id"], run_id, submission["form"], email)
     record_outcome(run_id, decision)
-    written_by = "the AI" if email.source == "ai" else "code, with fixed wording"
-    store.finish_stage(run_id, 8, f"Email drafted by {written_by}. It awaits a reviewer's approval.")
+    store.finish_stage(run_id, 8, "Email drafted by code. It awaits a reviewer's approval.")
     # last of all: while a run is "running", nothing else can be started for this vendor
     store.update_run(run_id, state="done", finished_at=store.now())
 
