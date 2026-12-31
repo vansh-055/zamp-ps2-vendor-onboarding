@@ -69,6 +69,35 @@ def test_secret_results_reach_neither_the_ai_nor_the_email(app_data, monkeypatch
             assert word not in seen.lower(), word
 
 
+@pytest.mark.parametrize("chosen", SCENARIOS, ids=[s.id for s in SCENARIOS])
+def test_the_ai_is_never_given_the_vendors_identifiers(app_data, monkeypatch, chosen):
+    asked = []
+    monkeypatch.setattr(writer, "ask_ai", lambda payload: asked.append(payload) or fake_ai(payload))
+    vendor_id, _ = submit(app_data, chosen.id)
+    seen = json.dumps(asked)
+    for value in (chosen.form.pan, chosen.form.gstin, chosen.form.ifsc, chosen.form.account_number):
+        if value:
+            assert value not in seen, value
+    assert "[[V" not in store.latest_email(vendor_id)["body"]  # every placeholder was put back
+
+
+def test_identifiers_are_hidden_then_put_back():
+    form = scenario("2").form
+    problem = f"The PAN {form.pan} does not fit. Your GSTIN {form.gstin} has a name 'Asha Traders'."
+    payload = {"status": "pending", "vendor": "V", "contact_name": "Asha", "organisation": "O", "under_review": False,
+               "items": [{"id": "item1", "kind": "correction", "title": "t", "document": "", "problem": problem,
+                          "fix": f"Check {form.ifsc} and 123456789012."}]}
+    hidden, held = writer.hide_values(payload, form)
+    text = json.dumps(hidden)
+    for secret in (form.pan, form.gstin, form.ifsc, "Asha Traders", "123456789012", "Asha"):
+        assert secret not in text, secret
+    draft = writer.Draft(subject="s", opening="o", closing="c",
+                         items=[writer.Item(id="item1", problem=hidden["items"][0]["problem"],
+                                            how_to_fix=hidden["items"][0]["fix"])])
+    back = writer.put_values_back(draft, held)
+    assert back.items[0].problem == problem and "123456789012" in back.items[0].how_to_fix
+
+
 # ---------- checking the AI's draft ----------
 
 def good_draft():

@@ -1,7 +1,8 @@
 """Drafts the vendor's email with Gemini, and checks the draft before anyone sees it.
 
-The AI only words the problems. It is given nothing secret, so it cannot leak anything;
-the status sentence is written by code; and a draft that fails a check is thrown away
+The AI only words the problems. It is given nothing secret, and not the vendor's PAN, GSTIN,
+IFSC, account number or names either: each is swapped for a placeholder before the AI is
+asked, and put back by code afterwards. The status sentence is written by code; and a draft that fails a check is thrown away
 in favour of the fixed wording. Nothing here changes a decision.
 """
 
@@ -34,8 +35,10 @@ Return:
 - subject: a short email subject.
 - opening: one or two friendly sentences introducing the list. Do not greet by name.
 - items: exactly one entry for every item in the JSON, with the same id.
-    problem: what was found, in plain words, from the item's "problem". Keep every name,
-      number, percentage, date and code in it, because the vendor needs them. No advice here.
+    problem: what was found, in plain words, from the item's "problem". Keep every number,
+      percentage, date and code in it, because the vendor needs them. Some values are hidden
+      as placeholders such as [[V1]]: copy each placeholder exactly where it belongs and never
+      guess what it stands for. No advice here.
     how_to_fix: what the vendor should do, from the item's "fix". Do not say the problem again.
 - closing: one or two sentences. Do not sign off or add a name.
 
@@ -112,6 +115,53 @@ def build_payload(form: VendorForm, organisation: str, decision: Decision) -> di
         "items": items,
         "under_review": messages.under_review(decision.needs_reviewer, decision.checks),
     }
+
+
+# ---------- keeping the vendor's identifiers away from the AI ----------
+
+SHAPES = [re.compile(pattern) for pattern in (
+    r"\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b",  # GSTIN
+    r"\b[A-Z]{5}\d{4}[A-Z]\b",                         # PAN
+    r"\b[A-Z]{4}0[A-Z0-9]{6}\b",                        # IFSC
+    r"\b\d{6,}\b",                                       # account and other long numbers
+)]
+QUOTED = re.compile(r"(?<!\w)'([^'\n]{1,120})'(?!\w)")  # names and values the checks quote
+
+
+def hide_values(payload: dict, form: VendorForm) -> tuple[dict, dict]:
+    """The payload with every identifier swapped for [[V1]], [[V2]]..., and what each stands for."""
+    held: dict[str, str] = {}
+
+    def token(value: str) -> str:
+        for existing, original in held.items():
+            if original == value:
+                return existing
+        held[f"[[V{len(held) + 1}]]"] = value
+        return f"[[V{len(held)}]]"
+
+    typed = sorted({v.strip() for v in (form.pan, form.gstin, form.ifsc, form.account_number) if v and v.strip()},
+                   key=len, reverse=True)
+
+    def hide(text: str) -> str:
+        for value in typed:
+            text = re.sub(re.escape(value), lambda m: token(m.group(0)), text, flags=re.I)
+        for shape in SHAPES:
+            text = shape.sub(lambda m: token(m.group(0)), text)
+        return QUOTED.sub(lambda m: m.group(0) if m.group(1).startswith("[[") else f"'{token(m.group(1))}'", text)
+
+    hidden = dict(payload, contact_name="the contact")
+    hidden["items"] = [dict(item, problem=hide(item["problem"]), fix=hide(item["fix"]))
+                       for item in payload["items"]]
+    return hidden, held
+
+
+def put_values_back(draft: Draft, held: dict) -> Draft:
+    def back(text: str) -> str:
+        for token, original in held.items():
+            text = text.replace(token, original)
+        return text
+    return Draft(subject=back(draft.subject), opening=back(draft.opening), closing=back(draft.closing),
+                 items=[Item(id=i.id, problem=back(i.problem), how_to_fix=back(i.how_to_fix)) for i in draft.items])
 
 
 # ---------- asking the AI ----------
@@ -243,24 +293,26 @@ def draft_email(form: VendorForm, organisation: str, decision: Decision) -> Emai
     ai_call = {}
     try:
         payload = build_payload(form, organisation, decision)
+        sent, held = hide_values(payload, form)  # the AI never sees the identifiers
         # nothing to explain, or closed: no reason to involve the AI
         if decision.status == "rejected" or not payload["items"]:
             return fixed_email(organisation, fixed)
         ai_call.update(purpose="draft the vendor's email", model=gemini.model_name(),
-                       prompt_version=PROMPT_VERSION, sent=payload)
+                       prompt_version=PROMPT_VERSION, sent=sent)
         started = time.monotonic()
         try:
-            draft = ask_ai(payload)
+            draft = ask_ai(sent)
         finally:
             ai_call["seconds"] = round(time.monotonic() - started, 1)
         ai_call["answer"] = draft.model_dump()
-        problem = check_draft(draft, payload)
+        problem = check_draft(draft, sent)
         ai_call["accepted_by_our_checks"] = not problem
         if problem:
             ai_call["refused_because"] = problem
             email = fixed_email(organisation, fixed,
                                 f"The AI's draft was not used because {problem}. Fixed wording is shown.")
         else:
+            draft = put_values_back(draft, held)
             email = Email(" ".join(draft.subject.split()), build_body(payload, draft), "ai")
     except WriteProblem as problem:
         email = fixed_email(organisation, fixed, f"{problem} Fixed wording is shown.")
