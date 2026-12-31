@@ -157,6 +157,33 @@ def test_ifsc_format():
         assert one(run(make_form(ifsc=bad)), "ifsc_format").outcome == "fix"
 
 
+def test_ifsc_of_an_unknown_bank_goes_to_a_person():
+    result = one(run(make_form(ifsc="ZZZZ0123456")), "ifsc_format")
+    assert result.outcome == "hold" and "bank code" in result.reason
+
+
+def proprietor_bank_name(holder, legal="Kavita Sharma"):
+    form = make_form(company_type="proprietorship", legal_name=legal)
+    return one(run_with("bank_letter", form=form, name=holder), "bank_name_matches")
+
+
+@pytest.mark.parametrize("holder", ["KAVITA R SHARMA", "Smt Kavita Sharma", "Sharma Kavita", "Kavita Sharmaa"])
+def test_a_proprietors_bank_name_may_differ_by_initials_titles_or_spelling(holder):
+    result = proprietor_bank_name(holder)
+    assert result.status == "passed"
+
+
+@pytest.mark.parametrize("holder", ["Kavita", "Rohan Mehta", "Kavita Rao"])
+def test_a_different_person_is_still_a_hold(holder):
+    assert proprietor_bank_name(holder).outcome == "hold"
+
+
+def test_a_company_bank_name_must_still_be_exact():
+    form = make_form(legal_name="Acme Traders Private Limited")
+    result = one(run_with("bank_letter", form=form, name="Acme Private Limited"), "bank_name_matches")
+    assert result.outcome == "hold"
+
+
 # ---------- bank letter, expiry, certificate ----------
 
 @pytest.mark.parametrize("field, value", [

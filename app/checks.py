@@ -164,6 +164,28 @@ def same_name(first: str | None, second: str | None) -> bool:
     return bool(normalise_name(first)) and normalise_name(first) == normalise_name(second)
 
 
+HONORIFICS = {"mr", "mrs", "ms", "miss", "shri", "sri", "smt", "shrimati", "dr", "kum", "kumari"}
+CLOSE_NAME_SCORE = 0.90  # a bank holder's name this alike counts as the same person
+
+
+def name_words(name: str | None) -> list[str]:
+    text = re.sub(r"[.'’]", "", (name or "").lower())
+    return [w for w in re.sub(r"[\W_]+", " ", text).split() if w not in HONORIFICS]
+
+
+def close_person_name(first: str | None, second: str | None) -> float:
+    """0 to 1: how alike two people's names are. Initials and titles are ignored, so
+    'KAVITA R SHARMA' and 'Smt Kavita Sharma' score 1. Used for bank account holders only."""
+    a = [w for w in name_words(first) if len(w) > 1]
+    b = [w for w in name_words(second) if len(w) > 1]
+    if not a or not b:
+        return 0.0
+    small, big = sorted((set(a), set(b)), key=len)
+    if len(small) >= 2 and small <= big and len(big) - len(small) <= 1:
+        return 1.0
+    return SequenceMatcher(None, " ".join(sorted(a)), " ".join(sorted(b))).ratio()
+
+
 def similar_name(first: str, second: str) -> bool:
     """Loose comparison, only for spotting a blacklisted firm under a slightly new name."""
     endings = r"(private|limited|llp)+$"
@@ -420,8 +442,23 @@ def check_gstin_format(ctx):
                    vendor_request="Check the GSTIN against your GST certificate and enter it again.")]
 
 
+# The first four letters of an IFSC name the bank. A short list of common banks, not the full RBI
+# list: an unlisted bank goes to a person to look at, it is never rejected. DEMO is for the made-up samples.
+KNOWN_BANK_CODES = {
+    "SBIN", "HDFC", "ICIC", "UTIB", "PUNB", "BARB", "CNRB", "UBIN", "BKID", "IDIB", "INDB", "KKBK",
+    "YESB", "IOBA", "CBIN", "MAHB", "UCBA", "SIBL", "FDRL", "KARB", "KVBL", "TMBL", "CIUB", "DLXB",
+    "RATN", "AUBL", "IDFB", "PSIB", "JAKA", "BDBL", "CORP", "ANDB", "ALLA", "VIJB", "SBHY", "SBBJ",
+    "SBMY", "SBTR", "SBPS", "HSBC", "SCBL", "CITI", "DBSS", "DEMO",
+}
+
+
 def check_ifsc_format(ctx):
     ifsc = clean_code(ctx.form.ifsc)
+    if re.fullmatch(r"[A-Z]{4}0[A-Z0-9]{6}", ifsc) and ifsc[:4] not in KNOWN_BANK_CODES:
+        return [failed("ifsc_format", "hold", f"IFSC {ifsc} has the right format but its bank code {ifsc[:4]} is not one we know",
+                       evidence={"ifsc": ifsc},
+                       vendor_problem=f"We could not match the bank in the IFSC '{ifsc}'.",
+                       vendor_request="Check the IFSC against your cancelled cheque or bank letter. A person will also look at it.")]
     if re.fullmatch(r"[A-Z]{4}0[A-Z0-9]{6}", ifsc):
         return [passed("ifsc_format", f"IFSC {ifsc} has the right format")]
     return [failed("ifsc_format", "fix", f"IFSC '{ifsc}' has the wrong format",
@@ -643,6 +680,12 @@ def compare_name(ctx, check_id, doc, slot):
     if any(same_name(seen, name) for name in allowed):
         return passed(check_id, f"name on {doc.filename} is '{seen}'", document=slot, evidence=evidence)
     expected = "' or '".join(allowed)
+    if slot == "bank_proof" and ctx.form.company_type == "proprietorship":  # a person's own account
+        score = max(close_person_name(seen, name) for name in allowed)
+        evidence["name_score"] = f"{score:.0%}"
+        if score >= CLOSE_NAME_SCORE:  # initials, a title or a small spelling difference
+            return passed(check_id, f"name on {doc.filename} is '{seen}', close to '{expected}' ({score:.0%})",
+                          document=slot, evidence=evidence)
     if slot == "bank_proof":
         how = f"Send bank proof for an account held in the name '{expected}'."
     else:
