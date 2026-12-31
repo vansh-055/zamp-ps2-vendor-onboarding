@@ -271,3 +271,6 @@ def load_settings(org_id: str, folder: Path = SETTINGS_DIR) -> OrgSettings:
 
 def list_organisations(folder: Path = SETTINGS_DIR) -> list[OrgSettings]:
     return [load_settings(path.stem, folder) for path in sorted(Path(folder).glob("*.yaml"))]
+
+
+ONLY_ORG: str | None = "hospital"  # this site serves this one organisation only (None: any, for tests)

@@ -30,6 +30,7 @@ from app.decide import for_vendor, open_results
 from app.models import CUSTOM_ID, Decision, DocType, ReadDocument, VendorForm
 from app import ocr, reader
 from app.reader import MAX_BYTES
+from app import settings as site_settings
 from app.settings import (BASE_DOCUMENTS, OPTIONAL_CHECKS, SettingsError, list_organisations,
                           parse_settings)
 from samples import generate
@@ -297,8 +298,10 @@ def who(request: Request) -> str:
 
 
 def visible_organisations(request: Request) -> list:
+    """This site serves one organisation only."""
     own = staff_org(request)
-    return [o for o in store.all_settings() if not own or o.id == own]
+    only = site_settings.ONLY_ORG
+    return [o for o in store.all_settings() if (not only or o.id == only) and (not own or o.id == own)]
 
 
 def waiting_counts(request: Request) -> dict:
@@ -385,6 +388,8 @@ async def log_in(request: Request):
         auth.forget_attempt(address)
         return vendor_logged_in(request, account_id, after or "/account")
     right, org_id = auth.check_password(login, password)
+    if site_settings.ONLY_ORG and org_id not in (None, site_settings.ONLY_ORG):
+        right = False
     if not right or not auth.login_required():
         return page(request, "login.html", 401, login=login, as_vendor=False, next="",
                     problem="Wrong login name or password.")
@@ -638,6 +643,8 @@ def settings_for_new_vendor(request: Request, org_id: str):
 
 
 def settings_or_404(org_id: str):
+    if site_settings.ONLY_ORG and org_id != site_settings.ONLY_ORG:
+        raise HTTPException(404)
     try:
         return store.get_settings(org_id)
     except SettingsError:
@@ -1465,6 +1472,8 @@ def may_copy(request: Request) -> bool:
 
 def show_new_organisation(request: Request, typed: dict | None = None, problem: str = "",
                           status_code: int = 200):
+    if site_settings.ONLY_ORG:  # this site has one organisation and no sign-up for more
+        raise HTTPException(404)
     ready = sorted(list_organisations(), key=lambda t: t.id != "ocr_test")  # the basic one first
     built_in = [t.id for t in ready]
     own = [o for o in store.all_settings() if o.id not in built_in] if may_copy(request) else []
@@ -1488,6 +1497,8 @@ def register(request: Request):
 
 @app.post("/register")
 async def register_organisation(request: Request):
+    if site_settings.ONLY_ORG:
+        raise HTTPException(404)
     if request.state.user:
         return see_other("/register")
     if not limits.allow_registration(auth.client_address(request)):
@@ -1498,6 +1509,8 @@ async def register_organisation(request: Request):
 
 @app.post("/organisations/new")
 async def create_organisation(request: Request):
+    if site_settings.ONLY_ORG:
+        raise HTTPException(404)
     data = await request.form(max_files=0, max_fields=10)
     name, template_id = data.get("name", ""), data.get("template", "")
     typed = {"name": name, "template": template_id, "sector": str(data.get("sector", ""))[:200],

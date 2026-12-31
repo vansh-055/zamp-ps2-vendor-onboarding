@@ -207,7 +207,6 @@ def test_new_organisation_gets_a_staff_login_stored_as_a_hash(browser):
 
 def test_an_organisation_registers_itself(browser):
     client = browser()
-    assert 'href="/register"' in client.get("/login").text
     assert 'action="/register"' in client.get("/register").text
     data = {"name": "Sunrise Clinic", "template": "hospital", "password": "short"}
     assert client.post("/register", data=data).status_code == 422
