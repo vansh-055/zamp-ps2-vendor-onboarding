@@ -1025,6 +1025,8 @@ def comparison_note(field: str, seen: str, form: VendorForm) -> str:
     """'Same' or 'Differs', only for values the form also has."""
     if field in ("pan", "gstin", "account_number", "ifsc"):
         return "Same" if clean_code(seen) == clean_code(getattr(form, field)) else "Differs"
+    if field == "pan_date":
+        return "Same" if str(form.pan_date) == seen else "Differs"
     if field == "name":
         names = [form.legal_name, form.owner_name]
         return "Same" if any(same_name(seen, name) for name in names if name) else "Differs"
@@ -1033,7 +1035,7 @@ def comparison_note(field: str, seen: str, form: VendorForm) -> str:
 
 FIELD_LABELS = {"name": "Name", "pan": "PAN", "gstin": "GSTIN", "account_number": "Account number",
                 "ifsc": "IFSC", "document_number": "Document number", "issuer": "Issued by",
-                "issue_date": "Issue date", "expiry_date": "Expiry date", "standard": "Standard",
+                "pan_date": "Date of birth / incorporation", "issue_date": "Issue date", "expiry_date": "Expiry date", "standard": "Standard",
                 "stamped": "Stamp", "signed": "Signature", "owners": "Owners", "notes": "Notes"}
 
 
@@ -1075,6 +1077,8 @@ def reading_rows(reading: ReadDocument, form: VendorForm, settings) -> list[dict
     kind = "Not recognised" if seen_type == "other" else document_name(seen_type)
     rows = [{"label": "Kind of document", "seen": kind, "typed": "", "note": ""}]
     for field, label in FIELD_LABELS.items():
+        if field == "pan_date" and seen_type != "pan_card":
+            continue  # only a PAN card has this line
         seen = getattr(reading.fields, field)
         if field == "owners":
             seen = "; ".join(f"{o.name}, {o.country}, {o.percent:g}%" for o in seen)
@@ -1086,7 +1090,9 @@ def reading_rows(reading: ReadDocument, form: VendorForm, settings) -> list[dict
             continue
         typed = form_value_for(field, form) if field in ("name", "pan", "gstin", "account_number",
                                                            "ifsc", "owners") else ""
-        shown = show_date(seen) if field in ("issue_date", "expiry_date") else str(seen)
+        if field == "pan_date":
+            typed = show_date(form.pan_date) if form.pan_date else ""
+        shown = show_date(seen) if field in ("pan_date", "issue_date", "expiry_date") else str(seen)
         rows.append({"label": label, "seen": shown, "typed": typed,
                      "note": comparison_note(field, str(seen), form) if typed else ""})
     return rows + added_rows(reading, form, settings)
