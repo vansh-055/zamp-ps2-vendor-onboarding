@@ -69,7 +69,7 @@ def address(path, item):
 
 def test_the_public_list_is_short():
     assert auth.PUBLIC_PAGES == {"/", "/health", "/login", "/logout", "/signup", "/register", "/find",
-                                 "/account", "/invite/{code}", "/open/{org_id}/{category}", "/api/requirements",
+                                 "/account", "/invite/{code}", "/open", "/open/{org_id}/{category}", "/api/requirements",
                                  "/v/{token}", "/v/{token}/resubmit", "/v/{token}/account"}
 
 

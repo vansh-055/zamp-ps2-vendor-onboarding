@@ -446,6 +446,16 @@ def home_page(request: Request, problem: str = "", status_code: int = 200):
     return page(request, "home.html", status_code, problem=problem, code="", open_choices=open_choices())
 
 
+@app.get("/open")
+def choose_open_category(request: Request):
+    """One Apply button on the home page leads here: pick what you supply, then the form."""
+    choices = open_choices()
+    if not choices:
+        return see_other("/")
+    return page(request, "apply_choose.html", open_choices=choices,
+                multiple_orgs=len({c["org"] for c in choices}) > 1)
+
+
 @app.get("/find")
 def find_invite(request: Request, code: str = ""):
     """Anyone types the invite code an organisation gave them and lands on their form."""

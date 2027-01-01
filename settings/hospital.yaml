@@ -1,5 +1,5 @@
 id: hospital
-name: Sanjeevani Hospital (demo)
+name: Sanjeevani Hospital
 sector: Hospital
 categories: [medicines, medical_equipment, consumables]
 documents:

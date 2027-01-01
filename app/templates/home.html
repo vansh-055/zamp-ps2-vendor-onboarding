@@ -8,9 +8,8 @@
   <section class="panel" aria-labelledby="vendor-title">
     <h2 id="vendor-title">I am a vendor</h2>
     {% if open_choices %}
-      <h3>Apply now</h3>
-      <p>These need no invite:</p>
-      <ul class="plain">{% for c in open_choices %}<li><a class="button primary" href="/open/{{ c.org }}/{{ c.category }}">{{ c.organisation }}: {{ words(c.category) }}</a></li>{% endfor %}</ul>
+      <a class="button primary" href="/open">Apply as a vendor</a>
+      <p class="muted">No invite needed.</p>
     {% endif %}
     <h3>Have an invite code?</h3>
     <form method="get" action="/find" class="actions">

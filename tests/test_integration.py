@@ -73,7 +73,7 @@ def test_create_follow_and_resubmit_through_the_api(client, app_data):
     send(vendor_id)
     assert client.get(url, headers=key).json()["status"] == "approved"
     who = {(e["who_kind"], e["who"]) for e in audit.events(vendor_id) if e["what"] == "submission"}
-    assert who == {("api", "API key of Sanjeevani Hospital (demo)")}
+    assert who == {("api", "API key of Sanjeevani Hospital")}
 
 
 def test_the_status_never_carries_secret_reasons(client, app_data):

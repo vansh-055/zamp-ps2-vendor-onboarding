@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Apply as a vendor{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Apply as a vendor</h1></div>
+<p class="muted">Choose what you supply. No invite or account is needed.</p>
+<ul class="plain">
+  {% for c in open_choices %}<li><a class="button primary" href="/open/{{ c.org }}/{{ c.category }}">{{ words(c.category) }}{% if multiple_orgs %} ({{ c.organisation }}){% endif %}</a></li>{% endfor %}
+</ul>
+<p><a href="/">Back</a></p>
+{% endblock %}

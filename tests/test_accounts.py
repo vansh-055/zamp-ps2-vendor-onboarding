@@ -376,10 +376,14 @@ def open_category(*names):
 
 def test_only_open_categories_are_listed_and_reachable_without_an_invite(visitor):
     closed = store.get_settings("hospital").categories[0]
-    assert f"/open/hospital/{closed}" not in visitor.get("/").text
+    assert 'href="/open"' not in visitor.get("/").text  # nothing open: no Apply button
+    assert visitor.get("/open", follow_redirects=False).status_code == 303
     assert visitor.get(f"/open/hospital/{closed}").status_code == 404
     chosen = open_category()
-    assert f"/open/hospital/{chosen}" in visitor.get("/").text
+    assert 'href="/open"' in visitor.get("/").text  # one Apply button, no category names on the home page
+    assert f"/open/hospital/{chosen}" not in visitor.get("/").text
+    assert f"/open/hospital/{chosen}" in visitor.get("/open").text
+    assert "(demo)" not in visitor.get("/open").text
     page = visitor.get(f"/open/hospital/{chosen}")
     assert page.status_code == 200 and f'action="/open/hospital/{chosen}"' in page.text
     other = store.get_settings("hospital").categories[1]
