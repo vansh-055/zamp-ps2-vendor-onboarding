@@ -232,6 +232,14 @@ FORM_12 = make_form(
     # as printed on the picture: a placeholder, so its check digit is wrong
     gstin="22ABCDE1234F1Z5")
 
+# A small company with no GST. Like many owner-run firms, it banks through the owner's own account.
+FORM_13 = make_form(
+    legal_name="Quillon Healthcare Services Private Limited", company_type="private_limited",
+    role="dealer", category="consumables", pan="AAQCQ5512K",
+    account_number="501100417836", ifsc="DEMO0000113", contact_name="Anand Joglekar",
+    directors=["Anand Joglekar", "Mrudula Joglekar"]).model_copy(update={"gstin": None})
+
+
 
 # ---- documents for each scenario -------------------------------------------
 
@@ -364,6 +372,17 @@ BLACKLIST = [
                 directors=["Prakash Wagle"], reason="Submitted forged invoices"),
 ]
 
+def documents_13(today):
+    """PAN card of the company, and a bank letter for the owner's own account. No GST papers."""
+    form = FORM_13
+    return [
+        pan_card(form.legal_name, form.pan),
+        bank_letter(today, "Anand Joglekar", form.account_number, form.ifsc),
+        incorporation_certificate(today, form.legal_name, "U86900MH2023PTC000613"),
+        dealer_authorisation(today, form.legal_name, "VD/AUTH/5813"),
+    ]
+
+
 SCENARIOS = [
     Scenario("1", "Everything correct", "hospital", FORM_1, documents_1, "approved"),
     Scenario("2", "Drug licence about to expire, then renewed", "hospital", FORM_2, documents_2,
@@ -391,4 +410,6 @@ SCENARIOS = [
              "rejected", "blacklist_pan"),
     Scenario("12", "Real GST form layout, placeholder numbers", "hospital", FORM_12, documents_12,
              "pending", "gstin_format", also_fails=("pan_holder_type",)),
+    Scenario("13", "No GST, account in the owner's own name", "hospital", FORM_13, documents_13,
+             "pending", "bank_name_matches"),
 ]

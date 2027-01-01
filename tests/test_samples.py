@@ -29,7 +29,7 @@ def test_gstin_check_digit_matches_a_published_example():
 
 def test_all_scenarios_present():
     assert [s.id for s in SCENARIOS] == ["1", "2", "3", "4", "5", "6a", "6b", "7", "8", "9",
-                                         "10", "11", "12"]
+                                         "10", "11", "12", "13"]
 
 
 # scenario 12 uses the placeholder numbers printed on a real form layout, flaws and all
@@ -40,7 +40,8 @@ def test_identifiers_are_well_formed(item):
         form.company_type, "C")
     assert form.pan[3] == holder_letter
     assert form.ifsc.startswith("DEMO0") and len(form.ifsc) == 11
-    assert make_gstin(form.gstin[:2], form.gstin[2:12]) == form.gstin
+    if form.gstin:  # scenario 13 declares no GST
+        assert make_gstin(form.gstin[:2], form.gstin[2:12]) == form.gstin
 
 
 def test_scenario_12_keeps_the_numbers_printed_on_the_picture():

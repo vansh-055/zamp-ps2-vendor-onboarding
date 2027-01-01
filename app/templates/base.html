@@ -28,7 +28,6 @@
       <a href="/invites" {% if path.startswith('/invites') %}aria-current="page"{% endif %}>Invite vendor</a>
       <a href="/new" {% if path.startswith('/new') %}aria-current="page"{% endif %}>New vendor</a>
       <a href="/settings" {% if path.startswith('/settings') %}aria-current="page"{% endif %}>Settings</a>
-      {% if not user.org %}<a href="/blacklist" {% if path == '/blacklist' %}aria-current="page"{% endif %}>Blacklist</a>{% endif %}
     </nav>
     {% if user.name != 'local user' %}
       <form class="logout" method="post" action="/logout">
