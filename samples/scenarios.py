@@ -75,8 +75,8 @@ def document(doc_type, filename=None, *, extra_rows=None, footnote=None, **value
 
 # ---- documents that almost every vendor has --------------------------------
 
-def pan_card(name, pan):
-    return document("pan_card", name=name, pan=pan, stamped=False, signed=False,
+def pan_card(name, pan, pan_date=None):
+    return document("pan_card", name=name, pan=pan, pan_date=pan_date, stamped=False, signed=False,
                     issuer="Demo Tax Records Office")
 
 
@@ -104,7 +104,7 @@ def incorporation_certificate(today, name, number):
 def basic_documents(today, form: VendorForm, pan_name=None):
     """PAN card, GST certificate and bank letter that agree with the form."""
     return [
-        pan_card(pan_name or form.legal_name, form.pan),
+        pan_card(pan_name or form.legal_name, form.pan, form.pan_date),
         gst_certificate(today, form.legal_name, form.gstin),
         bank_letter(today, form.legal_name, form.account_number, form.ifsc),
     ]
@@ -153,7 +153,7 @@ FORM_1 = make_form(
     legal_name="Kestrelvale Medisupply Private Limited", company_type="private_limited",
     role="dealer", category="consumables", pan="AAKCK4821Q",
     account_number="501100234871", ifsc="DEMO0000101", contact_name="Meera Kulkarni",
-    directors=["Meera Kulkarni", "Harish Bendre"])
+    directors=["Meera Kulkarni", "Harish Bendre"], pan_date=date(2014, 6, 12))
 
 FORM_2 = make_form(
     legal_name="Orvanta Pharma Distributors Private Limited", company_type="private_limited",

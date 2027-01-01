@@ -116,6 +116,8 @@ def build_rows(doc: SampleDoc, template: dict) -> list[tuple[str, str]]:
     pairs = [
         (template["name"], truth.name),
         ("Permanent Account Number (PAN)", truth.pan),
+        # a company's card prints its date of incorporation, in day/month/year
+        ("Date of incorporation", truth.pan_date and truth.pan_date.strftime("%d/%m/%Y")),
         ("GSTIN", truth.gstin),
         ("Account number", truth.account_number),
         ("IFSC code", truth.ifsc),
@@ -215,11 +217,11 @@ def draw_card(canvas, doc, template, rows):
     canvas.roundRect(15, 25, width - 30, height - 40, 14, fill=1, stroke=0)
     draw_text(canvas, 35, height - 45, doc.truth.issuer, 11, colour=GREY)
     draw_text(canvas, 35, height - 68, template["title"], 15, True, BLUE)
-    y = height - 105
+    y = height - 98
     for label, value in rows:
         draw_text(canvas, 35, y, label, 9, colour=GREY)
         draw_text(canvas, 35, y - 17, value, 14, True)
-        y -= 45
+        y -= 38
 
 
 def draw_cheque(canvas, doc, template, rows):
