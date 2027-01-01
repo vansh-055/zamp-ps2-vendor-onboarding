@@ -141,3 +141,11 @@ def test_a_holders_name_that_wraps_onto_a_second_line_is_joined():
                           (60, 266, "Father's Name"), (60, 284, "MOHAN LAL SAHNI"),
                           (60, 340, "Date of Birth"), (60, 358, "14/08/1984")))
     assert fields.name == "VENKATA SUBRAMANIAN RAMACHANDRAN IYER"
+
+
+def test_an_unlabelled_firms_name_on_two_lines_is_joined():
+    fields = extract(page((60, 40, "INCOME TAX DEPARTMENT"), (60, 130, "SILENT FUTURE MULTI TRADE PRIVATE"),
+                          (60, 148, "LIMITED"), (60, 200, "04/02/2002"),
+                          (60, 240, "Permanent Account Number"), (60, 270, "AAACF6600Q")))
+    assert fields.name == "SILENT FUTURE MULTI TRADE PRIVATE LIMITED"
+    assert fields.pan_date == date(2002, 2, 4)

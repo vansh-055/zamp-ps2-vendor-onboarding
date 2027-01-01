@@ -541,6 +541,8 @@ def pan_holder_name(page: Page, pan: str | None) -> str | None:
     names = [i for i in page.items if start < i.y < min(dates) - 2 and i not in father_lines
              and i.text.isupper() and is_person_or_firm(i.text)]
     a_person = pan is None or pan[3] == "P"
+    if not a_person and len(names) == 2 and wrapped_part(names[0], page, father_lines).strip() == names[1].text.strip():
+        return names[0].text.strip() + " " + names[1].text.strip()  # a firm's long name on two lines
     if len(names) == (2 if a_person else 1) or (a_person and father_lines and len(names) == 1):
         return names[0].text.strip()
     return None
