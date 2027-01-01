@@ -239,6 +239,15 @@ FORM_13 = make_form(
     account_number="501100417836", ifsc="DEMO0000113", contact_name="Anand Joglekar",
     directors=["Anand Joglekar", "Mrudula Joglekar"]).model_copy(update={"gstin": None})
 
+# The same situation as scenario 13, but a one-person shop: the owner is the business,
+# so the owner's own account is normal and the PAN on the card is the owner's own.
+FORM_14 = make_form(
+    legal_name="Harbour Lane Medical Traders", owner_name="Kavita Desai", company_type="proprietorship",
+    role="dealer", category="consumables", pan="AAZPD7342H", account_number="501100628194",
+    ifsc="DEMO0000114", contact_name="Kavita Desai",
+    owners=[Owner(name="Kavita Desai", country="India", percent=100)]).model_copy(update={"gstin": None})
+
+
 
 
 # ---- documents for each scenario -------------------------------------------
@@ -383,6 +392,16 @@ def documents_13(today):
     ]
 
 
+def documents_14(today):
+    """PAN card and bank letter in the owner's own name. No GST papers."""
+    form = FORM_14
+    return [
+        pan_card(form.owner_name, form.pan),
+        bank_letter(today, "Ms. Kavita R. Desai", form.account_number, form.ifsc),
+        dealer_authorisation(today, form.legal_name, "VD/AUTH/6204"),
+    ]
+
+
 SCENARIOS = [
     Scenario("1", "Everything correct", "hospital", FORM_1, documents_1, "approved"),
     Scenario("2", "Drug licence about to expire, then renewed", "hospital", FORM_2, documents_2,
@@ -410,6 +429,8 @@ SCENARIOS = [
              "rejected", "blacklist_pan"),
     Scenario("12", "Real GST form layout, placeholder numbers", "hospital", FORM_12, documents_12,
              "pending", "gstin_format", also_fails=("pan_holder_type",)),
-    Scenario("13", "No GST, account in the owner's own name", "hospital", FORM_13, documents_13,
+    Scenario("13", "No GST, company account in a director's name", "hospital", FORM_13, documents_13,
              "pending", "bank_name_matches"),
+    Scenario("14", "No GST, proprietor banks in their own name", "hospital", FORM_14, documents_14,
+             "approved"),
 ]

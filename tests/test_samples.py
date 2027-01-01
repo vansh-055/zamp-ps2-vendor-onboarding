@@ -29,7 +29,7 @@ def test_gstin_check_digit_matches_a_published_example():
 
 def test_all_scenarios_present():
     assert [s.id for s in SCENARIOS] == ["1", "2", "3", "4", "5", "6a", "6b", "7", "8", "9",
-                                         "10", "11", "12", "13"]
+                                         "10", "11", "12", "13", "14"]
 
 
 # scenario 12 uses the placeholder numbers printed on a real form layout, flaws and all
