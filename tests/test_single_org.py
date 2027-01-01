@@ -50,3 +50,8 @@ def test_the_shipped_hospital_form_asks_only_for_documents_we_check():
     """The tests use fuller rules (tests/settings_full); this is the form vendors really get."""
     shipped = site_settings.load_settings("hospital", folder=Path(__file__).parent.parent / "settings")
     assert [rule.type for rule in shipped.documents] == ["pan_card", "gst_certificate", "bank_proof"]
+
+
+def test_the_shipped_hospital_is_open_to_apply_by_default():
+    shipped = site_settings.load_settings("hospital", folder=Path(__file__).parent.parent / "settings")
+    assert shipped.open_categories == shipped.categories

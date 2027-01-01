@@ -2,6 +2,7 @@ id: hospital
 name: Sanjeevani Hospital
 sector: Hospital
 categories: [medicines, medical_equipment, consumables]
+open_categories: [medicines, medical_equipment, consumables]
 documents:
   - type: pan_card
     when: {always: true}
