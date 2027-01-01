@@ -121,7 +121,7 @@ Tests use no network: `python -m pytest`
 | `ZAMPA_INTERVIEWER_PASSWORD` | Login name `interviewer` |
 | `ZAMPA_PASSWORD_HOSPITAL` (and so on) | Staff of one organisation. Login name is the organisation id |
 | `ZAMPA_TRUST_PROXY`, `ZAMPA_PROXY_HOPS` | Only behind a proxy: believe its headers, and how many proxies there are |
-| `ZAMPA_LOAD_DEMO` | Copy `demo_data/` in when there are no vendors. `python -m app.demo` saves it |
+| `ZAMPA_LOAD_DEMO` | Copy a local `demo_data/` folder in when there are no vendors (not in the repo; `python -m app.demo` saves one) |
 | `ZAMPA_MAX_AI_CALLS_PER_DAY`, `ZAMPA_MAX_SUBMISSIONS_PER_HOUR` | Limits (200 and 30) |
 | `ZAMPA_DB` | Where the database is (default `data/app.db`) |
 

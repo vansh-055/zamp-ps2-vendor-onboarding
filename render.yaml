@@ -1,5 +1,5 @@
 # Render Blueprint, free plan. The free plan has no persistent disk, so the database is
-# lost on every restart and the demo vendors are copied back from demo_data/.
+# lost on every restart. Load sample vendors from the staff "New vendor" page; demo_data/ is not in the repo.
 services:
   - type: web
     name: vendor-onboarding
