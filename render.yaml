@@ -1,5 +1,5 @@
 # Render Blueprint. The standard plan has 2 GB of memory, which the local OCR model needs.
-# Without a persistent disk the database is lost on every restart. Load sample vendors from the staff "New vendor" page; demo_data/ is not in the repo.
+# The disk below keeps the database and uploaded files across restarts and deploys.
 services:
   - type: web
     name: vendor-onboarding
@@ -7,6 +7,10 @@ services:
     plan: standard  # 2 GB: the free plan's 512 MB is too little for the OCR model
     buildCommand: pip install -r requirements.txt && lit models pull ocria-nano
     startCommand: python -m app.web
+    disk:
+      name: vendor-data
+      mountPath: /var/data
+      sizeGB: 1
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
@@ -18,6 +22,9 @@ services:
       # the OCR model is downloaded during the build, into the project so that it is kept
       - key: LITEPARSE_MODEL_DIR
         value: "/opt/render/project/src/.ocr_models"
+      # the database and the uploads folder live next to each other, on the disk
+      - key: ZAMPA_DB
+        value: "/var/data/app.db"
       - key: ZAMPA_READER
         value: "ocr"
       # one OCR worker: the free plan has 512 MB of memory

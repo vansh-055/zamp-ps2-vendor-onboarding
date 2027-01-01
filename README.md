@@ -125,7 +125,7 @@ Tests use no network: `python -m pytest`
 | `ZAMPA_MAX_AI_CALLS_PER_DAY`, `ZAMPA_MAX_SUBMISSIONS_PER_HOUR` | Limits (200 and 30) |
 | `ZAMPA_DB` | Where the database is (default `data/app.db`) |
 
-`render.yaml` deploys it on Render's free plan.
+`render.yaml` deploys it on Render's standard plan (2 GB, for the OCR model) with a 1 GB disk at `/var/data` that keeps the database and uploads.
 
 ## Where things are
 
