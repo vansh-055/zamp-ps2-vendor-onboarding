@@ -1,10 +1,10 @@
-# Render Blueprint, free plan. The free plan has no persistent disk, so the database is
-# lost on every restart. Load sample vendors from the staff "New vendor" page; demo_data/ is not in the repo.
+# Render Blueprint. The standard plan has 2 GB of memory, which the local OCR model needs.
+# Without a persistent disk the database is lost on every restart. Load sample vendors from the staff "New vendor" page; demo_data/ is not in the repo.
 services:
   - type: web
     name: vendor-onboarding
     runtime: python
-    plan: free
+    plan: standard  # 2 GB: the free plan's 512 MB is too little for the OCR model
     buildCommand: pip install -r requirements.txt && lit models pull ocria-nano
     startCommand: python -m app.web
     healthCheckPath: /health
