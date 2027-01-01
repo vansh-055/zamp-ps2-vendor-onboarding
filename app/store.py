@@ -137,7 +137,7 @@ def fetch_one(sql, *values) -> dict | None:
 # Columns added after the first version, so that older databases still open.
 NEW_COLUMNS = [("vendors", "token"), ("actions", "who"), ("organisations", "password_hash"),
                ("vendors", "reference"), ("vendors", "archived"), ("organisations", "start_json"),
-               ("vendors", "account_id")]
+               ("vendors", "account_id"), ("vendors", "entry")]
 
 
 keeper = None  # one connection left open, see init
@@ -702,6 +702,13 @@ def account_by_email(email: str) -> dict | None:
 
 def get_account(account_id: int) -> dict | None:
     return fetch_one("SELECT * FROM vendor_accounts WHERE id = ?", account_id)
+
+
+def waiting_open_applications() -> int:
+    """Applications that came in through an open category and have not been decided yet."""
+    row = fetch_one("SELECT count(*) AS n FROM vendors WHERE entry = 'open' "
+                    "AND status IN ('processing', 'pending') AND archived IS NULL")
+    return row["n"]
 
 
 def link_vendor(vendor_id: int, account_id: int):

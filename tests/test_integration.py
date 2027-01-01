@@ -195,7 +195,7 @@ def interviewer(client, monkeypatch):
 
 def test_the_interviewer_is_refused_exactly_the_forbidden_pages(interviewer, app_data):
     vendor_id, run_id = submit(app_data, "2")
-    values = {"vendor_id": vendor_id, "run_id": run_id, "org_id": "hospital", "token": "x",
+    values = {"vendor_id": vendor_id, "run_id": run_id, "org_id": "hospital", "token": "x", "category": "x",
               "invite_id": 1, "code": "x", "email_id": store.latest_email(vendor_id)["id"],
               "document_id": store.latest_submission(vendor_id)["documents"][0]["id"]}
     routes = [(method, route.path) for route in app.routes if isinstance(route, APIRoute)

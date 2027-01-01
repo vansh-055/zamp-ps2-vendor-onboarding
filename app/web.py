@@ -431,60 +431,36 @@ def vendor_logged_in(request: Request, account_id: int, url: str = "/account"):
 # ---------- the front page, and vendor accounts ----------
 
 @app.get("/signup")
-def signup(request: Request):
-    return page(request, "signup.html")
+def signup():
+    return see_other("/")  # nobody signs up first: vendors apply, and a login is offered once the checks pass
 
 
-@app.get("/register/vendor")
-def vendor_register_form(request: Request, invite: str = ""):
-    if request.state.vendor:
-        return see_other("/account")
-    return page(request, "vendor_register.html", typed={"invite": invite[:40]}, problem="")
+def open_choices() -> list[dict]:
+    """The categories anyone may apply in without an invite."""
+    only = site_settings.ONLY_ORG
+    return [{"org": o.id, "organisation": o.name, "category": c}
+            for o in store.all_settings() if not only or o.id == only for c in o.open_categories]
 
 
-@app.post("/register/vendor")
-async def vendor_register(request: Request):
-    data = await request.form(max_files=0, max_fields=10)
-    typed = {"name": " ".join(str(data.get("name", "")).split())[:100],
-             "email": str(data.get("email", "")).strip().lower()[:120],
-             "invite": str(data.get("invite", "")).strip()[:40]}
-    invite = store.find_invite(typed["invite"])
-    password = str(data.get("password", ""))[:200]
-    problem = ""
-    if not limits.allow_registration(auth.client_address(request)):
-        problem = "Too many tries. Wait an hour and try again."
-    elif invite is None or store.invite_state(invite) != "open":
-        problem = "Sign-up needs an invite code from an organisation. Check the code, or ask them for a new one."
-    elif not typed["name"]:
-        problem = "Enter your name or your company's name."
-    elif not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", typed["email"]):
-        problem = "Enter a valid email address."
-    elif len(password) < 8:
-        problem = "The password needs at least 8 characters."
-    if not problem:
-        try:
-            account_id = store.create_account(typed["email"], typed["name"], auth.hash_password(password))
-        except SettingsError as error:
-            problem = str(error)
-    if problem:
-        return page(request, "vendor_register.html", 422, typed=typed, problem=problem)
-    return vendor_logged_in(request, account_id, f"/invite/{invite['code']}")
+def home_page(request: Request, problem: str = "", status_code: int = 200):
+    return page(request, "home.html", status_code, problem=problem, code="", open_choices=open_choices())
 
 
 @app.get("/find")
 def find_invite(request: Request, code: str = ""):
-    """A logged-in vendor types the invite code an organisation gave them and lands on their form."""
-    if not request.state.vendor:
-        return see_other("/login?as=vendor")
+    """Anyone types the invite code an organisation gave them and lands on their form."""
+    def fail(problem: str, status_code: int):
+        return (account_page(request, problem, status_code) if request.state.vendor
+                else home_page(request, problem, status_code))
     if not code.strip():
-        return account_page(request)
+        return account_page(request) if request.state.vendor else see_other("/")
     if not limits.allow_code_try(auth.client_address(request)):
-        return account_page(request, "Too many tries. Wait an hour and try again.", 429)
+        return fail("Too many tries. Wait an hour and try again.", 429)
     invite = store.find_invite(code[:40])
     if invite and store.invite_state(invite) == "open":
         return see_other(f"/invite/{invite['code']}")
-    return account_page(request, "That invite code does not work. It may have been used, have expired or been cancelled. "
-                                 "Ask the organisation for a new one.", 404)
+    return fail("That invite code does not work. It may have been used, have expired or been cancelled. "
+                "Ask the organisation for a new one.", 404)
 
 
 def application_rows(account_id: int) -> list[dict]:
@@ -518,7 +494,7 @@ def vendor_home(request: Request):
 @app.get("/")
 def dashboard(request: Request, org: str = "", status: str = "", waiting: str = "", q: str = ""):
     if request.state.user is None:  # not staff: the front page, or a vendor's own page
-        return see_other("/account") if request.state.vendor else page(request, "home.html", problem="", code="")
+        return see_other("/account") if request.state.vendor else home_page(request)
     organisations = visible_organisations(request)
     names = {o.id: o.name for o in organisations}
     everyone = [v for v in store.list_vendors() if v["org_id"] in names]
@@ -597,7 +573,7 @@ def added_names(settings) -> dict[str, str]:
 def show_form(request: Request, settings, values: dict, attached: dict, errors: dict,
               vendor: dict | None = None, sample_id: str = "", status_code: int = 200,
               link: str = "", apply: bool = False, reference: str = "", preview: bool = False,
-              invite: dict | None = None):
+              invite: dict | None = None, open_category: str = ""):
     """One template for a new vendor and for a resubmission.
 
     `link` is the vendor's private token, when it is the vendor who is resubmitting.
@@ -626,9 +602,12 @@ def show_form(request: Request, settings, values: dict, attached: dict, errors: 
         vendor=vendor, sample_id=sample_id, link=link, apply=apply, reference=reference,
         scenarios=SCENARIOS, first_slots=first_slots, first_fields=first_fields,
         fix_items=fix_items, replacement_label=replacement_label, invite=invite,
+        open_category=open_category,
         company_types=COMPANY_TYPES, roles=ROLES, countries=COUNTRIES,
         action=resubmit_address(vendor, link) if vendor
-        else (f"/invite/{invite['code']}" if invite else f"/apply/{settings.id}" if apply else "/new"))
+        else (f"/invite/{invite['code']}" if invite
+              else f"/open/{settings.id}/{open_category}" if open_category
+              else f"/apply/{settings.id}" if apply else "/new"))
 
 
 def resubmit_address(vendor: dict, link: str) -> str:
@@ -808,8 +787,6 @@ def open_invite(code: str) -> dict:
 @app.get("/invite/{code}")
 def invited_form(request: Request, code: str, reference: str = ""):
     invite = open_invite(code)
-    if not request.state.vendor:  # applying needs a vendor account
-        return see_other(f"/register/vendor?invite={invite['code']}")
     settings = settings_or_404(invite["org_id"])
     values = blank_values()
     values.update(company_type="private_limited", legal_name=invite["company_name"],
@@ -818,6 +795,38 @@ def invited_form(request: Request, code: str, reference: str = ""):
         values = autofill(values, request.state.vendor, settings)
     values.update(role=invite["role"], category=invite["category"])  # chosen by the organisation
     return show_form(request, settings, values, {}, {}, apply=True, reference=reference[:100], invite=invite)
+
+
+def open_settings(org_id: str, category: str):
+    settings = settings_or_404(org_id)
+    if category not in settings.open_categories:
+        raise HTTPException(404)  # this category needs an invite
+    return settings
+
+
+@app.get("/open/{org_id}/{category}")
+def open_form(request: Request, org_id: str, category: str):
+    settings = open_settings(org_id, category)
+    values = blank_values()
+    values.update(company_type="private_limited", role="dealer", category=category)
+    if request.state.vendor:
+        values = autofill(values, request.state.vendor, settings)
+        values.update(category=category)
+    return show_form(request, settings, values, {}, {}, apply=True, open_category=category)
+
+
+@app.post("/open/{org_id}/{category}")
+async def submit_open(request: Request, org_id: str, category: str):
+    settings = open_settings(org_id, category)
+    address = auth.client_address(request)
+    if int(request.headers.get("content-length") or 0) > limits.MAX_OPEN_REQUEST_BYTES:
+        raise HTTPException(413, "Too much to upload at once. Send smaller files.")
+    if not limits.open_application_allowed(address):
+        raise HTTPException(429, "Too many applications from your address. Try again in an hour.")
+    if limits.open_queue_is_full(store.waiting_open_applications()):
+        raise HTTPException(503, "We have a lot of applications waiting to be checked. Try again later.")
+    data = await read_vendor_form(request, len(settings.custom_documents))
+    return await accept_application(request, data, settings, apply=True, open_category=category)
 
 
 @app.get("/apply/{org_id}")
@@ -848,19 +857,19 @@ def autofill(values: dict, account: dict, settings) -> dict:
 @app.post("/invite/{code}")
 async def submit_invited_application(request: Request, code: str):
     invite = open_invite(code)
-    if not request.state.vendor:
-        return see_other(f"/register/vendor?invite={invite['code']}")
     settings = settings_or_404(invite["org_id"])
     data = await read_vendor_form(request, len(settings.custom_documents))
     return await accept_application(request, data, settings, apply=True, invite=invite)
 
 
 async def accept_application(request: Request, data, settings, apply: bool = False,
-                             invite: dict | None = None):
-    """A new vendor, from the staff form or from an invite."""
+                             invite: dict | None = None, open_category: str = ""):
+    """A new vendor, from the staff form, from an invite, or from an open category."""
     values = values_from_request(data)
     if invite:
         values.update(role=invite["role"], category=invite["category"])  # the vendor cannot change these
+    if open_category:
+        values.update(category=open_category)  # fixed by the link the vendor came through
     attached, file_errors = await collect_files(data, None, settings)
     form, errors = build_vendor_form(values, settings)
     errors.update(file_errors)
@@ -868,16 +877,22 @@ async def accept_application(request: Request, data, settings, apply: bool = Fal
     reference = str(data.get("reference", ""))[:100] if apply else ""
     if errors:
         return show_form(request, settings, values, attached, errors, sample_id=sample_id,
-                         status_code=422, apply=apply, reference=reference, invite=invite)
+                         status_code=422, apply=apply, reference=reference, invite=invite,
+                         open_category=open_category)
     if invite and not store.use_invite(invite["code"]):  # taken by someone else a moment ago
         raise HTTPException(410, "This invite has been used, has expired or was cancelled. "
                                  "Ask the organisation for a new one.")
-    source = (audit.Actor("Vendor", "vendor", f"through an invite from {invite['created_by']}" if invite
-                          else "through the hosted form") if apply else audit.staff(who(request)))
+    how = (f"through an invite from {invite['created_by']}" if invite
+           else "through an open category" if open_category else "through the hosted form")
+    source = audit.Actor("Vendor", "vendor", how) if apply else audit.staff(who(request))
     vendor_id, run_id = pipeline.submit_new(settings.id, form, [d["id"] for d in attached.values()],
                                             sample_id or None, source, reference)
     if invite:
         store.attach_invite_vendor(invite["code"], vendor_id)
+        store.update_vendor(vendor_id, entry="invite")
+    elif open_category:
+        store.update_vendor(vendor_id, entry="open")
+        limits.count_open_application(auth.client_address(request))
     if apply:
         if request.state.vendor:
             store.link_vendor(vendor_id, request.state.vendor["id"])
@@ -945,11 +960,58 @@ def vendor_view(token: str) -> dict:
     return {"vendor": vendor, "email": approved_email(vendor), "items": items_to_show(vendor)}
 
 
-@app.get("/v/{token}")
-def private_page(request: Request, token: str):
+def login_offer(vendor: dict) -> str:
+    """The email the vendor may make a login with: only once the checks have passed, and only once."""
+    if vendor.get("account_id") or vendor["status"] not in ("approved", "conditional"):
+        return ""
+    submission = store.latest_submission(vendor["id"])
+    return submission["form"].contact_email.strip().lower() if submission else ""
+
+
+def private_view(request: Request, token: str, problem: str = "", status_code: int = 200):
     view = vendor_view(token)
     organisation = settings_or_404(view["vendor"]["org_id"]).name
-    return page(request, "private.html", token=token, organisation=organisation, **view)
+    offer = login_offer(view["vendor"])
+    return page(request, "private.html", status_code, token=token, organisation=organisation,
+                offer_email=offer, has_login=bool(offer and store.account_by_email(offer)),
+                problem=problem, **view)
+
+
+@app.get("/v/{token}")
+def private_page(request: Request, token: str):
+    return private_view(request, token)
+
+
+@app.post("/v/{token}/account")
+async def private_account(request: Request, token: str):
+    """Once the checks have passed, the vendor makes a login with the email on the application."""
+    vendor = vendor_view(token)["vendor"]
+    email = login_offer(vendor)
+    if not email:
+        raise HTTPException(404)
+    data = await request.form(max_files=0, max_fields=5)
+    password = str(data.get("password", ""))[:200]
+    address = auth.client_address(request)
+    existing = store.account_by_email(email)
+    account_id = None
+    if not auth.allow_attempt(address):
+        problem = "Too many tries. Wait 15 minutes and try again."
+    elif existing:  # the email already has a login: its password adds this application to it
+        account_id = auth.vendor_login(email, password)
+        problem = "" if account_id else "That is not the password for this email's login."
+    elif len(password) < 8:
+        problem = "The password needs at least 8 characters."
+    else:
+        try:
+            account_id = store.create_account(email, vendor["legal_name"][:100], auth.hash_password(password))
+            problem = ""
+        except SettingsError as error:
+            problem = str(error)
+    if problem:
+        return private_view(request, token, problem, 422)
+    auth.forget_attempt(address)
+    store.link_vendor(vendor["id"], account_id)
+    return vendor_logged_in(request, account_id, "/account")
 
 
 @app.get("/v/{token}/resubmit")
@@ -1434,6 +1496,7 @@ def settings_from_request(data, settings) -> dict:
         "custom_documents": [d.model_dump(exclude_none=True) for d in settings.custom_documents],
         "custom_fields": [f.model_dump(exclude_none=True) for f in settings.custom_fields],
         "ask_directors": settings.ask_directors, "ask_owners": settings.ask_owners,
+        "open_categories": [c for c in settings.categories if f"open_{c}" in data],
         "checks": {
             "certificate_fits_work": {"enabled": "cert_enabled" in data,
                                       "accepted": {c: s for c, s in accepted.items() if s}},

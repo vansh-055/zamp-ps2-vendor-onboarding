@@ -46,7 +46,7 @@
     <nav aria-label="Main">
       <a href="/" {% if request.url.path == '/' %}aria-current="page"{% endif %}>Home</a>
       <a href="/login" {% if request.url.path == '/login' %}aria-current="page"{% endif %}>Log in</a>
-      <a href="/signup" {% if request.url.path in ('/signup', '/register/vendor') %}aria-current="page"{% endif %}>Sign up</a>
+      
     </nav>
     {% endif %}
   </header>

@@ -2,14 +2,25 @@
 {% block title %}Home{% endblock %}
 {% block content %}
 <div class="page-head"><h1>Vendor onboarding</h1></div>
-<p class="muted">Organisations set up their own application form and rules, and invite the vendors they want to work with. Vendors sign up with their invite and see how each application is going. A person reviews every reply before it is sent.</p>
+<p class="muted">Organisations set up their own application form and rules. Vendors apply without making an account, follow the result on a private page, and are offered a login once their checks pass. A person reviews every reply before it is sent.</p>
 {% if problem %}<p class="alert" role="alert">{{ problem }}</p>{% endif %}
 <div class="grid">
   <section class="panel" aria-labelledby="vendor-title">
     <h2 id="vendor-title">I am a vendor</h2>
-    <p>An organisation that wants to work with you sends you an invite code. Create an account with it, then follow every application in one place.</p>
-    <div class="actions"><a class="button primary" href="/register/vendor">Sign up with an invite code</a><a class="button" href="/login?as=vendor">Log in</a></div>
-    <p class="hint">No code? Ask the organisation you want to work with.</p>
+    {% if open_choices %}
+      <h3>Apply now</h3>
+      <p>These need no invite:</p>
+      <ul class="plain">{% for c in open_choices %}<li><a class="button primary" href="/open/{{ c.org }}/{{ c.category }}">{{ c.organisation }}: {{ words(c.category) }}</a></li>{% endfor %}</ul>
+    {% endif %}
+    <h3>Have an invite code?</h3>
+    <form method="get" action="/find" class="actions">
+      <label class="field">Invite code
+        <input name="code" required maxlength="40" autocapitalize="characters" placeholder="for example RPBE5-C24P8">
+      </label>
+      <button class="button primary">Continue</button>
+    </form>
+    <p class="actions"><a class="button" href="/login?as=vendor">Log in</a></p>
+    <p class="hint">Already applied? Use the private link you were given. You can make a login once your checks pass.</p>
   </section>
   <section class="panel" aria-labelledby="org-title">
     <h2 id="org-title">I am staff</h2>

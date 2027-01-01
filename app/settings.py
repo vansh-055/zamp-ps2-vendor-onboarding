@@ -126,9 +126,13 @@ class OrgSettings(Strict):
     custom_fields: list[CustomField] = []  # in the order they are shown
     ask_directors: bool = True  # "Directors or partners" on the vendor form
     ask_owners: bool = True
+    open_categories: list[str] = []  # anyone may apply in these; every other category needs an invite
 
     @model_validator(mode="after")
     def rules_make_sense(self):
+        for category in self.open_categories:
+            if category not in self.categories:
+                raise ValueError(f"'{category}' cannot be open: it is not one of the categories")
         if not self.bank_proof_accepts or len(set(self.bank_proof_accepts)) != len(self.bank_proof_accepts):
             raise ValueError("choose at least one kind of bank proof, each once")
         check_document_rules(self.documents, self.categories)

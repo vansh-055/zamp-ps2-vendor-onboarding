@@ -61,32 +61,30 @@ def invite(company="Asha Traders", org="hospital", email="", role="dealer", cate
 
 
 def sign_up(client, code=None, email="asha@example.com", password="long-enough-1", name="Asha Traders"):
-    code = code or invite()["code"]
-    return client.post("/register/vendor", data={"name": name, "email": email, "password": password,
-                                                  "invite": code})
+    """Makes a vendor login directly (in real life it is offered once the checks pass) and logs in."""
+    if store.account_by_email(email.lower()) is None:
+        store.create_account(email.lower(), name, auth.hash_password(password))
+    return client.post("/login", data={"as": "vendor", "login": email.lower(), "password": password})
 
 
 # ---------- the front page and the invite code ----------
 
-def test_visitors_see_the_home_page_without_a_code_box(visitor):
-    response = visitor.get("/")
-    assert response.status_code == 200 and 'name="code"' not in response.text
-    assert "/register/vendor" in response.text and "/login?as=vendor" in response.text
+def test_visitors_see_apply_code_and_login_on_the_home_page(visitor):
+    html = visitor.get("/").text
+    assert 'name="code"' in html and "/login?as=vendor" in html and "/register/vendor" not in html
 
 
-def test_a_visitor_cannot_use_a_code_without_an_account(visitor):
+def test_nobody_signs_up_before_applying(visitor):
+    assert visitor.get("/register/vendor").status_code in (303, 404, 405)
+    assert visitor.post("/register/vendor", data={}).status_code in (303, 404, 405)
+    assert visitor.get("/signup").headers["location"] == "/"
+
+
+def test_a_visitor_can_type_a_code_and_open_the_form_without_an_account(visitor):
     code = invite()["code"]
-    assert visitor.get("/find", params={"code": code}).headers["location"] == "/login?as=vendor"
-    for method in (visitor.get, lambda path: visitor.post(path, data={})):
-        response = method(f"/invite/{code}")
-        assert response.status_code == 303 and response.headers["location"] == f"/register/vendor?invite={code}"
-    assert store.list_vendors() == []
-
-
-def test_the_sign_up_page_keeps_the_code_and_the_login_link_comes_back(visitor):
-    code = invite()["code"]
-    html = visitor.get(f"/register/vendor?invite={code}").text
-    assert code in html and f"next=/invite/{code}" in html
+    assert visitor.get("/find", params={"code": code}).headers["location"] == f"/invite/{code}"
+    assert visitor.get(f"/invite/{code}").status_code == 200
+    assert visitor.get("/find", params={"code": "AAAAA-AAAAA"}).status_code == 404
 
 
 def test_logging_in_continues_to_the_invite_but_never_to_another_site(visitor, vendor):
@@ -191,33 +189,64 @@ def test_an_expired_or_cancelled_invite_is_refused(vendor):
     assert vendor.get(f"/invite/{gone['code']}").status_code == 410
 
 
-# ---------- sign-up needs an invite ----------
+# ---------- a login is offered only once the checks have passed ----------
 
-def test_sign_up_logs_the_vendor_in_and_continues_to_the_invite(visitor):
-    code = invite()["code"]
-    response = sign_up(visitor, code)
-    assert response.status_code == 303 and response.headers["location"] == f"/invite/{code}"
-    assert auth.VENDOR_COOKIE in visitor.cookies and auth.COOKIE not in visitor.cookies
-    assert visitor.get("/account").status_code == 200
-
-
-def test_sign_up_without_a_valid_invite_is_refused(visitor):
-    used = invite()
-    store.use_invite(used["code"])
-    for code in ("", "AAAAA-AAAAA", used["code"]):
-        assert sign_up(visitor, code or "x").status_code == 422
-    assert store.account_by_email("asha@example.com") is None
-    assert "invite code" in visitor.get("/register/vendor").text.lower()
+def approved_applicant(folder, email="who@example.com"):
+    """An application made without an account whose checks passed."""
+    vendor_id, _ = submit(folder, "1")
+    store.update_vendor(vendor_id, status="approved")
+    submission = store.latest_submission(vendor_id)
+    form = submission["form"].model_copy(update={"contact_email": email})
+    store.execute("UPDATE submissions SET form_json = ? WHERE id = ?", form.model_dump_json(), submission["id"])
+    return vendor_id, store.vendor_token(vendor_id)
 
 
-@pytest.mark.parametrize("email,password", [("not-an-email", "long-enough-1"), ("a@b.co", "short")])
-def test_bad_sign_ups_are_refused(visitor, email, password):
-    assert sign_up(visitor, email=email, password=password).status_code == 422
+def test_no_login_is_offered_before_the_checks_pass(visitor, app_data):
+    vendor_id, _ = submit(app_data, "1")
+    store.update_vendor(vendor_id, status="pending")
+    token = store.vendor_token(vendor_id)
+    assert "Create your login" not in visitor.get(f"/v/{token}").text
+    assert visitor.post(f"/v/{token}/account", data={"password": "long-enough-1"}).status_code == 404
+    assert store.account_by_email("who@example.com") is None
 
 
-def test_the_same_email_cannot_sign_up_twice(visitor, make_client):
-    assert sign_up(visitor).status_code == 303
-    assert sign_up(make_client(), email="ASHA@example.com").status_code == 422
+def test_an_approved_vendor_makes_a_login_with_the_email_on_the_application(visitor, app_data):
+    vendor_id, token = approved_applicant(app_data)
+    html = visitor.get(f"/v/{token}").text
+    assert "Create your login" in html and "who@example.com" in html
+    done = visitor.post(f"/v/{token}/account", data={"password": "long-enough-1", "email": "other@example.com"})
+    assert done.status_code == 303 and auth.VENDOR_COOKIE in visitor.cookies
+    account = store.account_by_email("who@example.com")  # the typed email is ignored
+    assert account and store.account_by_email("other@example.com") is None
+    assert [v["id"] for v in store.vendors_of_account(account["id"])] == [vendor_id]
+    assert "Create your login" not in visitor.get(f"/v/{token}").text  # once only
+    assert visitor.post(f"/v/{token}/account", data={"password": "long-enough-1"}).status_code == 404
+
+
+def test_a_short_password_makes_no_login(visitor, app_data):
+    _, token = approved_applicant(app_data)
+    response = visitor.post(f"/v/{token}/account", data={"password": "short"})
+    assert response.status_code == 422 and store.account_by_email("who@example.com") is None
+
+
+def test_an_email_that_already_has_a_login_needs_its_password(visitor, app_data):
+    store.create_account("who@example.com", "Earlier", auth.hash_password("earlier-pass-1"))
+    vendor_id, token = approved_applicant(app_data)
+    assert "already has a login" in visitor.get(f"/v/{token}").text
+    assert visitor.post(f"/v/{token}/account", data={"password": "wrong-wrong-1"}).status_code == 422
+    assert store.vendors_of_account(store.account_by_email("who@example.com")["id"]) == []
+    assert visitor.post(f"/v/{token}/account", data={"password": "earlier-pass-1"}).status_code == 303
+    assert len(store.vendors_of_account(store.account_by_email("who@example.com")["id"])) == 1
+
+
+def test_an_anonymous_application_creates_no_account(visitor, app_data):
+    data = application(app_data)
+    code = invite(category=data["category"], role=data["role"])["code"]
+    response = visitor.post(f"/invite/{code}", data=data)
+    assert response.status_code == 303 and response.headers["location"].startswith("/v/")
+    finished(store.latest_run(store.vendor_by_token(response.headers["location"][3:])["id"])["id"])
+    assert visitor.get("/account").status_code == 303
+    assert store.account_by_email(data["contact_email"].lower()) is None
 
 
 def test_vendor_login_and_wrong_password(visitor):
@@ -250,13 +279,6 @@ def test_logout_ends_the_vendor_session(visitor):
     assert token not in auth.vendor_sessions
     visitor.cookies.set(auth.VENDOR_COOKIE, token)
     assert visitor.get("/account").headers["location"] == "/login?as=vendor"
-
-
-def test_sign_ups_are_rate_limited(visitor):
-    codes = [invite(f"V{i}")["code"] for i in range(12)]
-    results = [sign_up(visitor, code, email=f"v{i}@example.com", name=f"V{i}").status_code
-               for i, code in enumerate(codes)]
-    assert 422 in results[10:]
 
 
 # ---------- accounts and applications ----------
@@ -340,3 +362,94 @@ def test_the_admin_can_choose_the_organisation(make_client):
     theirs = invite("Theirs", org="construction", category=store.get_settings("construction").categories[0])
     assert theirs["code"] in admin.get("/invites?org=construction").text
     assert theirs["code"] not in admin.get("/invites?org=hospital").text
+
+
+# ---------- open categories: no invite, with protections ----------
+
+def open_category(*names):
+    """Opens these hospital categories to anyone; returns the first."""
+    settings = store.get_settings("hospital")
+    names = names or (settings.categories[0],)
+    store.save_settings(settings.model_copy(update={"open_categories": list(names)}).model_dump(exclude_none=True))
+    return names[0]
+
+
+def test_only_open_categories_are_listed_and_reachable_without_an_invite(visitor):
+    closed = store.get_settings("hospital").categories[0]
+    assert f"/open/hospital/{closed}" not in visitor.get("/").text
+    assert visitor.get(f"/open/hospital/{closed}").status_code == 404
+    chosen = open_category()
+    assert f"/open/hospital/{chosen}" in visitor.get("/").text
+    page = visitor.get(f"/open/hospital/{chosen}")
+    assert page.status_code == 200 and f'action="/open/hospital/{chosen}"' in page.text
+    other = store.get_settings("hospital").categories[1]
+    assert visitor.get(f"/open/hospital/{other}").status_code == 404
+
+
+def test_an_open_application_needs_no_account_and_fixes_the_category(visitor, app_data):
+    chosen = open_category()
+    data = application(app_data)
+    data["category"] = store.get_settings("hospital").categories[-1]  # the form says another category
+    response = visitor.post(f"/open/hospital/{chosen}", data=data)
+    assert response.status_code == 303 and response.headers["location"].startswith("/v/")
+    vendor = store.vendor_by_token(response.headers["location"][3:])
+    finished(store.latest_run(vendor["id"])["id"])
+    assert store.latest_submission(vendor["id"])["form"].category == chosen
+    assert store.get_vendor(vendor["id"])["entry"] == "open"
+
+
+def test_an_open_category_cannot_be_used_while_it_is_closed(visitor, app_data):
+    closed = store.get_settings("hospital").categories[0]
+    assert visitor.post(f"/open/hospital/{closed}", data=application(app_data)).status_code == 404
+    assert store.list_vendors() == []
+
+
+def test_each_address_gets_only_a_few_open_applications_an_hour(visitor, app_data, monkeypatch):
+    monkeypatch.setenv("ZAMPA_MAX_OPEN_PER_HOUR", "1")
+    limits.open_applications.clear()
+    chosen = open_category()
+    assert visitor.post(f"/open/hospital/{chosen}", data={"legal_name": ""}).status_code == 422  # mistakes do not count
+    assert visitor.post(f"/open/hospital/{chosen}", data=application(app_data)).status_code == 303
+    assert visitor.post(f"/open/hospital/{chosen}", data=application(app_data)).status_code == 429
+    limits.open_applications.clear()
+
+
+def test_open_applications_stop_while_too_many_wait_unchecked(visitor, app_data, monkeypatch):
+    monkeypatch.setenv("ZAMPA_MAX_OPEN_WAITING", "1")
+    limits.open_applications.clear()
+    chosen = open_category()
+    first = visitor.post(f"/open/hospital/{chosen}", data=application(app_data))
+    assert first.status_code == 303
+    vendor_id = store.vendor_by_token(first.headers["location"][3:])["id"]
+    finished(store.latest_run(vendor_id)["id"])
+    store.update_vendor(vendor_id, status="pending")
+    assert visitor.post(f"/open/hospital/{chosen}", data=application(app_data)).status_code == 503
+    store.update_vendor(vendor_id, status="approved")  # a person has dealt with it
+    limits.open_applications.clear()
+    assert visitor.post(f"/open/hospital/{chosen}", data=application(app_data)).status_code == 303
+    limits.open_applications.clear()
+
+
+def test_a_huge_open_upload_is_refused_before_it_is_read(visitor):
+    chosen = open_category()
+    response = visitor.post(f"/open/hospital/{chosen}", data={"legal_name": "x"},
+                            headers={"content-length": str(limits.MAX_OPEN_REQUEST_BYTES + 1)})
+    assert response.status_code == 413
+
+
+def test_staff_choose_which_categories_are_open(make_client):
+    staff = make_client("hospital")
+    first, second = store.get_settings("hospital").categories[:2]
+    assert staff.post("/settings/hospital", data={f"open_{first}": "on"}).status_code == 303
+    assert store.get_settings("hospital").open_categories == [first]
+    assert second not in store.get_settings("hospital").open_categories
+    staff.post("/settings/hospital", data={})
+    assert store.get_settings("hospital").open_categories == []
+
+
+def test_a_category_cannot_be_open_unless_it_exists(app_data):
+    from app.settings import SettingsError
+    settings = store.get_settings("hospital")
+    bad = settings.model_copy(update={"open_categories": ["not_a_category"]}).model_dump(exclude_none=True)
+    with pytest.raises(SettingsError):
+        store.save_settings(bad)

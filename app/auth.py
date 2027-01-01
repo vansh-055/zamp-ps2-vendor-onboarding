@@ -23,8 +23,9 @@ WRONG_WINDOW_SECONDS = 15 * 60
 LOCAL_HOSTS = ["127.0.0.1", "localhost", "::1"]
 
 # Pages anyone may open. Every other page needs a login, including ones added later.
-PUBLIC_PAGES = {"/", "/health", "/login", "/logout", "/signup", "/register", "/register/vendor", "/find",
-                "/account", "/invite/{code}", "/api/requirements", "/v/{token}", "/v/{token}/resubmit"}
+PUBLIC_PAGES = {"/", "/health", "/login", "/logout", "/signup", "/register", "/find",
+                "/account", "/invite/{code}", "/open/{org_id}/{category}", "/api/requirements", "/v/{token}",
+                "/v/{token}/resubmit", "/v/{token}/account"}
 # Pages any member of staff may open; each one shows only their own organisation.
 STAFF_PAGES = {"/", "/settings", "/new", "/new/sample", "/outbox", "/notifications", "/invites",
                "/invites/{invite_id}/revoke"}

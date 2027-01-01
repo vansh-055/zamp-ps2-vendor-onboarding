@@ -164,7 +164,8 @@ def template_from_request(data, settings: OrgSettings, document_rows) -> tuple[O
     except SettingsError as error:
         problem = problem or str(error)
     changes = {"name": name, "sector": sector, "categories": categories, "documents": rules,
-               "ask_directors": "ask_directors" in data, "ask_owners": "ask_owners" in data}
+               "ask_directors": "ask_directors" in data, "ask_owners": "ask_owners" in data,
+               "open_categories": [c for c in settings.open_categories if c in categories]}
     return settings.model_copy(update=changes), problem
 
 

@@ -14,6 +14,8 @@ MAX_REGISTRATIONS_PER_HOUR = 10  # attempts to register an organisation, from on
 
 submissions: dict[str, list[float]] = {}  # address -> times in the last hour
 registrations: dict[str, list[float]] = {}  # the same, for registering an organisation
+open_applications: dict[str, list[float]] = {}  # the same, for applying without an invite
+MAX_OPEN_REQUEST_BYTES = 25 * 1024 * 1024  # a smaller request than the invited form takes
 code_tries: dict[str, list[float]] = {}  # the same, for typing invite codes
 lock = threading.Lock()  # also because the PDF library must not be used by two threads at once
 
@@ -21,6 +23,25 @@ lock = threading.Lock()  # also because the PDF library must not be used by two 
 def allow_submission(address: str) -> bool:
     return within_limit(submissions, address,
                         int(os.environ.get("ZAMPA_MAX_SUBMISSIONS_PER_HOUR") or 30))
+
+
+def open_application_allowed(address: str) -> bool:
+    """Open categories need no invite, so each address gets only a few applications an hour.
+    Only applications that were accepted count, so typing mistakes do not use up the allowance."""
+    with lock:
+        recent = [x for x in open_applications.get(address, []) if time.time() - x < 3600]
+        return len(recent) < int(os.environ.get("ZAMPA_MAX_OPEN_PER_HOUR") or 5)
+
+
+def count_open_application(address: str):
+    with lock:
+        open_applications[address] = [x for x in open_applications.get(address, [])
+                                      if time.time() - x < 3600] + [time.time()]
+
+
+def open_queue_is_full(waiting: int) -> bool:
+    """Too many open applications still unchecked: stop taking more until a person catches up."""
+    return waiting >= int(os.environ.get("ZAMPA_MAX_OPEN_WAITING") or 50)
 
 
 def allow_code_try(address: str) -> bool:

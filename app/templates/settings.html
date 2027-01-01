@@ -57,7 +57,7 @@
 
 <section class="panel" aria-labelledby="connect-title">
   <h2 id="connect-title">Connect your website</h2>
-  <p class="long">Vendors apply only with an invite. <a href="/invites?org={{ settings.id }}">Make an invite code</a> for each vendor you want to add.</p>
+  <p class="long">Vendors apply with an invite, or without one in the categories you open below. <a href="/invites?org={{ settings.id }}">Make an invite code</a> for each vendor you invite.</p>
   <p>API, for your own form: <a href="/docs">documentation</a>.
     {% if key_created %}A key was created {{ when_text(key_created) }}.{% else %}No key yet.{% endif %}</p>
   {% if new_key %}
@@ -73,6 +73,14 @@
 </section>
 
 <form method="post" action="/settings/{{ settings.id }}">
+  <fieldset>
+    <legend>Who can apply</legend>
+    <p class="hint">Open: anyone can apply from the home page, without a code. Every application is still checked, and a person approves every reply. Left unticked: by invite only.</p>
+    <div class="ticks" role="group" aria-label="Categories open to anyone">
+      {% for category in settings.categories %}<label class="tick"><input type="checkbox" name="open_{{ category }}" {% if category in settings.open_categories %}checked{% endif %}> {{ words(category) }}</label>{% endfor %}
+    </div>
+  </fieldset>
+
   <fieldset>
     <legend>Documents</legend>
     <p class="hint">Warn days: a document that expires within this many days is sent back.</p>

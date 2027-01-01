@@ -36,5 +36,21 @@
       </section>
     {% endif %}
   {% endif %}
+
+  {% if offer_email %}
+    <section class="panel" aria-labelledby="login-title">
+      <h2 id="login-title">Create your login</h2>
+      <p>Your checks have passed. Make a login to see all your applications in one place.</p>
+      {% if problem %}<p class="alert" role="alert">{{ problem }}</p>{% endif %}
+      <form method="post" action="/v/{{ token }}/account" data-once>
+        <p>Login email: <strong>{{ offer_email }}</strong></p>
+        <label class="field">{{ 'Password of the login for this email' if has_login else 'Choose a password' }}
+          <input name="password" type="password" required minlength="{{ 1 if has_login else 8 }}" maxlength="200" autocomplete="{{ 'current-password' if has_login else 'new-password' }}">
+          <span class="hint">{% if has_login %}This email already has a login. Its password adds this application to it.{% else %}At least 8 characters. Only a hash is stored.{% endif %}</span>
+        </label>
+        <button class="button primary">{{ 'Add to my login' if has_login else 'Create login' }}</button>
+      </form>
+    </section>
+  {% endif %}
 </div>
 {% endblock %}

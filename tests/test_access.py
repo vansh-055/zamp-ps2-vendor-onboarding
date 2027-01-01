@@ -68,9 +68,9 @@ def address(path, item):
 # ---------- every page needs a login unless it is on the short list ----------
 
 def test_the_public_list_is_short():
-    assert auth.PUBLIC_PAGES == {"/", "/health", "/login", "/logout", "/signup", "/register", "/register/vendor", "/find",
-                                 "/account", "/invite/{code}", "/api/requirements",
-                                 "/v/{token}", "/v/{token}/resubmit"}
+    assert auth.PUBLIC_PAGES == {"/", "/health", "/login", "/logout", "/signup", "/register", "/find",
+                                 "/account", "/invite/{code}", "/open/{org_id}/{category}", "/api/requirements",
+                                 "/v/{token}", "/v/{token}/resubmit", "/v/{token}/account"}
 
 
 def test_every_other_page_needs_a_login(browser, hospital_vendor):

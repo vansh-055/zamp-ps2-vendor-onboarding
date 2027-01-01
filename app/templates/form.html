@@ -14,14 +14,14 @@
 {% endmacro %}
 
 {% macro choice(name, label, options) %}
-  {% set locked = invite and name in ('role', 'category') %}
+  {% set locked = (invite and name in ('role', 'category')) or (open_category and name == 'category') %}
   {% if locked %}{% set options = [values[name]] %}{% endif %}
   <div class="field">
     <label for="f-{{ name }}">{{ label }}</label>
     <select id="f-{{ name }}" name="{{ name }}" {{ invalid(name) }}>
       {% for option in options %}<option value="{{ option }}" {% if values[name] == option %}selected{% endif %}>{{ words(option) }}</option>{% endfor %}
     </select>
-    {% if locked %}<span class="hint">Set by {{ settings.name }}.</span>{% endif %}
+    {% if locked %}<span class="hint">{{ 'Set by ' ~ settings.name ~ '.' if invite else 'Fixed by the link you used.' }}</span>{% endif %}
     {{ error(name) }}
   </div>
 {% endmacro %}
@@ -128,6 +128,7 @@
 {% else %}
   <div class="page-head"><h1>{{ 'Apply to become a vendor of ' ~ settings.name if apply else 'New vendor' }}</h1></div>
   {% if apply and request.state.vendor|default(none) %}<p class="notice" role="status">Signed in as {{ request.state.vendor.name }}. This application is saved to your account. Company details from your last application are filled in; check them. Bank details are never filled in.</p>{% endif %}
+  {% if apply and not request.state.vendor|default(none) and not preview %}<p class="notice" role="status">No account needed. When you submit you get a private link to follow your application. If your checks pass you can make a login.</p>{% endif %}
   {% if apply and reference %}<p class="muted long">Your reference: {{ reference }}</p>{% endif %}
   {% if not apply %}
   <form method="post" action="/new/sample" class="sample-bar">
