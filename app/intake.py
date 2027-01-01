@@ -11,12 +11,12 @@ from app.decide import for_vendor, open_results
 from app.models import ReadDocument, VendorForm
 from app.reader import MAX_BYTES
 
-TEXT_FIELDS = ["legal_name", "owner_name", "company_type", "role", "category", "pan", "gstin",
+TEXT_FIELDS = ["legal_name", "owner_name", "company_type", "role", "category", "pan", "pan_date", "gstin",
                "account_number", "ifsc", "contact_name", "contact_email", "staff_relationship"]
 FLAGS = ["no_gst", "msme", "handles_data"]
 # which form fields the vendor may have to correct when a check fails
 CHECK_FIELDS = {"pan_format": ["pan"], "pan_holder_type": ["pan", "company_type"],
-                "gstin_format": ["gstin"], "ifsc_format": ["ifsc"], "pan_matches": ["pan"],
+                "gstin_format": ["gstin"], "ifsc_format": ["ifsc"], "pan_matches": ["pan", "pan_date"],
                 "gstin_contains_pan": ["pan", "gstin"], "gstin_matches": ["gstin"],
                 "bank_details_match": ["account_number", "ifsc"], "names_match": ["legal_name"],
                 "ownership": ["owners"]}
@@ -52,7 +52,8 @@ def blank_values() -> dict:
 def values_from_vendor_form(form: VendorForm) -> dict:
     values = blank_values()
     for name in TEXT_FIELDS:
-        values[name] = getattr(form, name) or ""
+        value = getattr(form, name) or ""
+        values[name] = value.isoformat() if isinstance(value, date) else value
     values.update(no_gst=form.gstin is None, msme=form.msme, handles_data=form.handles_data,
                   directors="\n".join(form.directors), custom=dict(form.custom),
                   owners=[{"name": o.name, "country": o.country, "percent": f"{o.percent:g}"}
@@ -110,6 +111,11 @@ def build_vendor_form(values: dict, settings) -> tuple[VendorForm | None, dict]:
     for name, allowed in choices.items():
         if values[name] not in allowed:
             errors[name] = "Choose one from the list."
+    if values["pan_date"]:
+        try:
+            date.fromisoformat(values["pan_date"])
+        except ValueError:
+            errors["pan_date"] = "Enter a date."
     if values["contact_email"] and "@" not in values["contact_email"]:
         errors["contact_email"] = "Enter an email address."
     if values["company_type"] == "proprietorship" and not values["owner_name"]:
@@ -126,6 +132,7 @@ def build_vendor_form(values: dict, settings) -> tuple[VendorForm | None, dict]:
     data.update(
         custom=custom,
         owner_name=values["owner_name"] or None,
+        pan_date=values["pan_date"] or None,
         gstin=None if values["no_gst"] else values["gstin"],
         staff_relationship=values["staff_relationship"] or None,
         msme=values["msme"], handles_data=values["handles_data"], owners=owners,

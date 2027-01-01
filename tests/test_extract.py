@@ -114,3 +114,30 @@ def test_a_micr_line_is_not_an_account_number():
                           (300, 300, "160229002")))
     assert fields.seen_type == "cancelled_cheque" and fields.ifsc == "DEMO0000101"
     assert fields.account_number is None
+
+
+# ---------- PAN card: date of birth or incorporation, and a name that wraps ----------
+
+def test_the_date_of_birth_is_read_from_a_pan_card():
+    fields = extract(page((60, 40, "INCOME TAX DEPARTMENT"), (60, 90, "Permanent Account Number Card"),
+                          (60, 130, "BQKPS4821M"), (60, 180, "Name"), (60, 198, "RAVINDRA KUMAR SAHNI"),
+                          (60, 250, "Father's Name"), (60, 268, "MOHAN LAL SAHNI"),
+                          (60, 320, "Date of Birth"), (60, 338, "14/08/1984")))
+    assert fields.pan_date == date(1984, 8, 14) and fields.name == "RAVINDRA KUMAR SAHNI"
+
+
+def test_a_firms_date_of_incorporation_is_read_too():
+    fields = extract(page((60, 40, "INCOME TAX DEPARTMENT"), (60, 130, "Name"),
+                          (60, 148, "MERIDIAN SUPPLIES PRIVATE LIMITED"),
+                          (60, 200, "Date of Incorporation"), (60, 218, "02/04/2015"),
+                          (60, 260, "AAFCM4821M")))
+    assert fields.pan_date == date(2015, 4, 2)
+
+
+def test_a_holders_name_that_wraps_onto_a_second_line_is_joined():
+    fields = extract(page((60, 40, "INCOME TAX DEPARTMENT"), (60, 90, "Permanent Account Number Card"),
+                          (60, 130, "BQKPS4821M"), (60, 180, "Name"),
+                          (60, 198, "VENKATA SUBRAMANIAN"), (60, 214, "RAMACHANDRAN IYER"),
+                          (60, 266, "Father's Name"), (60, 284, "MOHAN LAL SAHNI"),
+                          (60, 340, "Date of Birth"), (60, 358, "14/08/1984")))
+    assert fields.name == "VENKATA SUBRAMANIAN RAMACHANDRAN IYER"

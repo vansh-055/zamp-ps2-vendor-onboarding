@@ -38,6 +38,7 @@ class VendorForm(BaseModel):
     gstin: str | None = None  # None = declares no GST
     account_number: str
     ifsc: str
+    pan_date: date | None = None  # date of birth (a person) or incorporation (a firm), as on the PAN card
     contact_name: str
     contact_email: str
     directors: list[str] = []
@@ -61,6 +62,7 @@ class DocumentFields(BaseModel):
     document_number: str | None = None
     issuer: str | None = None
     issue_date: date | None = None
+    pan_date: date | None = None  # PAN cards only: date of birth, or of incorporation for a firm
     expiry_date: date | None = None
     standard: str | None = None  # e.g. "AS9100"
     stamped: bool | None = None

@@ -65,7 +65,8 @@ COMPANY_PHRASES = {
 # these titles already say which document they are about
 TITLES_NAMING_DOCUMENT = ["pan_matches", "gstin_matches", "bank_details_match",
                           "bank_proof_complete", "bank_name_matches"]
-PAIR_NAMES = {"pan": "PAN", "gstin": "GSTIN", "account": "account number", "ifsc": "IFSC"}
+PAIR_NAMES = {"pan": "PAN", "gstin": "GSTIN", "account": "account number", "ifsc": "IFSC",
+              "date": "date of birth or incorporation"}
 
 # id -> (title, kind)
 CHECK_INFO = {
@@ -622,8 +623,13 @@ def compare_codes(check_id, doc, slot, pairs):
 
 
 def check_pan_matches(ctx):
-    results = [compare_codes("pan_matches", doc, "pan_card", {"pan": (ctx.form.pan, doc.fields.pan)})
-               for doc in usable_for(ctx, "pan_card")]
+    results = []
+    for doc in usable_for(ctx, "pan_card"):
+        pairs = {"pan": (ctx.form.pan, doc.fields.pan)}
+        if ctx.form.pan_date:  # asked on the form; compared with the date printed on the card
+            pairs["date"] = (ctx.form.pan_date.strftime("%d/%m/%Y"),
+                             doc.fields.pan_date.strftime("%d/%m/%Y") if doc.fields.pan_date else "")
+        results.append(compare_codes("pan_matches", doc, "pan_card", pairs))
     return results or [skipped("pan_matches", "no usable PAN card", document="pan_card")]
 
 

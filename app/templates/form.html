@@ -76,7 +76,7 @@
   {% elif name == 'owner_name' %}<div data-show="proprietorship">{{ text('owner_name', "Proprietor's name") }}</div>
   {% elif name == 'role' %}{{ choice('role', 'Role', roles) }}
   {% elif name == 'category' %}{{ choice('category', 'Category of work', settings.categories) }}
-  {% elif name == 'pan' %}{{ text('pan', 'PAN', '10 characters') }}
+  {% elif name == 'pan' %}{{ text('pan', 'PAN', '10 characters') }}{{ text('pan_date', 'Date of birth, or of incorporation for a firm, as on the PAN card', 'Optional. Checked against the card.', type='date') }}
   {% elif name == 'gstin' %}<div>{{ text('gstin', 'GSTIN', '15 characters') }}{{ tick('no_gst', 'Not registered for GST') }}</div>
   {% elif name == 'account_number' %}{{ text('account_number', 'Bank account number') }}
   {% elif name == 'ifsc' %}{{ text('ifsc', 'IFSC') }}

@@ -28,7 +28,7 @@ STAGES = [
 # which form values each check looks at, for the audit trail
 FORM_FIELDS = {
     "pan_format": ["pan"], "pan_holder_type": ["pan", "company_type"], "gstin_format": ["gstin"],
-    "ifsc_format": ["ifsc"], "pan_matches": ["pan"], "gstin_contains_pan": ["pan", "gstin"],
+    "ifsc_format": ["ifsc"], "pan_matches": ["pan", "pan_date"], "gstin_contains_pan": ["pan", "gstin"],
     "gstin_matches": ["gstin"], "bank_details_match": ["account_number", "ifsc"],
     "bank_name_matches": ["legal_name", "owner_name"], "names_match": ["legal_name", "owner_name"],
     "blacklist_pan": ["pan"], "blacklist_link": ["account_number", "directors"],

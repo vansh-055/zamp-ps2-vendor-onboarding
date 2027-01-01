@@ -479,6 +479,38 @@ def is_person_or_firm(text: str) -> bool:
         and not any(word in PAN_CARD_WORDS for word in words)
 
 
+def wrapped_part(value: Item, page: Page, father_lines: list) -> str:
+    """A long name can run onto a second line. It is taken only when that line is also a name in
+    capitals: the father's label and the father's name never are."""
+    for line in below(value, page.items)[:1]:
+        if line not in father_lines and line.text.isupper() and is_person_or_firm(line.text) \
+                and not is_name_label(line.text):
+            return " " + line.text.strip()
+    return ""
+
+
+DATE_ON_CARD = re.compile(r"\b\d{1,2}\s*[/\-.]\s*\d{1,2}\s*[/\-.]\s*\d{4}\b")
+
+
+def pan_card_date(page: Page) -> date | None:
+    """The date of birth (a person) or of incorporation (a firm) printed on a PAN card."""
+    found = []
+    for item in page.items:
+        match = DATE_ON_CARD.search(item.text)
+        parsed = parse_date(match.group(0)) if match else None
+        if parsed:
+            found.append((item, parsed))
+    if len(found) == 1:
+        return found[0][1]
+    for item in page.items:  # several dates: the one under or beside the birth / incorporation label
+        if re.search(r"birth|incorporation|formation", item.text, re.IGNORECASE):
+            near = below(item, page.items)
+            for other, parsed in found:
+                if other is item or other in near:
+                    return parsed
+    return None
+
+
 def pan_holder_name(page: Page, pan: str | None) -> str | None:
     """The holder's name, never the father's.
 
@@ -496,7 +528,7 @@ def pan_holder_name(page: Page, pan: str | None) -> str | None:
             for value in below(item, page.items)[:1]:
                 if value not in father_lines and parse_name(value.text) \
                         and not value.text.rstrip().endswith(("name", "Name")):
-                    return value.text.strip()
+                    return value.text.strip() + wrapped_part(value, page, father_lines)
 
     # no usable label: the lines in capitals between the header and the date
     header = [i for i in page.items if re.search(r"income\s*tax|govt|permanent", i.text, re.IGNORECASE)]
@@ -643,6 +675,7 @@ def extract_known(raw_pages: list[Page]) -> DocumentFields:
 
     if doc_type == "pan_card":
         fields.name = pan_holder_name(pages[0], fields.pan)
+        fields.pan_date = pan_card_date(pages[0])
     if doc_type == "cancelled_cheque":
         fields.name = fields.name or cheque_holder_name(pages[0])
         fields.issuer = cheque_bank(pages[0]) or fields.issuer

@@ -557,3 +557,20 @@ def test_an_old_saved_result_without_a_problem_still_opens():
     result = CheckResult.model_validate_json(saved)
     assert result.vendor_problem is None
     assert messages.problems_and_fixes([result]) == ["1. Correct your PAN."]
+
+
+# ---------- the PAN card's date of birth or incorporation ----------
+
+def test_the_pan_date_on_the_form_is_checked_against_the_card():
+    from datetime import date as day
+    form = make_form(pan_date=day(1984, 8, 14))
+    same = one(run_with("pan_card", form=form, pan_date=day(1984, 8, 14)), "pan_matches")
+    assert same.status == "passed"
+    other = one(run_with("pan_card", form=form, pan_date=day(1985, 8, 14)), "pan_matches")
+    assert other.outcome == "hold" and "date of birth or incorporation" in other.vendor_problem
+    unread = one(run_with("pan_card", form=form, pan_date=None), "pan_matches")
+    assert unread.outcome == "hold" and "could not read" in unread.vendor_problem
+
+
+def test_no_pan_date_on_the_form_means_no_date_check():
+    assert one(run_with("pan_card", pan_date=None), "pan_matches").status == "passed"

@@ -65,6 +65,7 @@ Fields:
   or bank account number.
 - issuer: the outside body that issued the document (office, bank, certifier, insurer,
   or the maker granting a dealership). Null for agreements, deeds and self-declarations.
+- pan_date: on a PAN card only, the date of birth (a person) or of incorporation (a firm).
 - issue_date: the date of the document, of issue, registration or incorporation.
 - expiry_date: the date it is valid until.
 - standard: the quality or security standard without year or revision letter, such as
