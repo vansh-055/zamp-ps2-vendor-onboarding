@@ -20,6 +20,9 @@ services:
         value: "/opt/render/project/src/.ocr_models"
       - key: ZAMPA_READER
         value: "ocr"
+      # one OCR worker: the free plan has 512 MB of memory
+      - key: ZAMPA_OCR_WORKERS
+        value: "1"
       - key: ZAMPA_TRUST_PROXY
         value: "1"
       - key: ZAMPA_LOAD_DEMO

@@ -4,6 +4,7 @@ A digital PDF gives its own text layer; a scanned page is read by the model. Not
 sent anywhere. The model files are downloaded once with: lit models pull ocria-nano
 """
 
+import os
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,8 +49,10 @@ def _get_parser() -> LiteParse:
     global _parser
     if _parser is None:
         # naming the backend means it can never quietly use another OCR program instead
+        # ZAMPA_OCR_WORKERS=1 keeps memory low on a small host; unset, the library picks its own number
+        workers = int(os.environ.get("ZAMPA_OCR_WORKERS") or 0) or None
         _parser = LiteParse(ocr_backend="ocria-nano", output_format="text", quiet=True,
-                            max_pages=MAX_PAGES)
+                            max_pages=MAX_PAGES, num_workers=workers)
     return _parser
 
 
