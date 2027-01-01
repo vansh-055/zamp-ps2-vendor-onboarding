@@ -1,0 +1,23 @@
+id: manufacturer
+name: Bharat Components (demo)
+sector: Manufacturing
+categories: [raw_materials, components, machined_parts, packaging]
+documents:
+  - type: pan_card
+    when: {always: true}
+  - type: gst_certificate
+    when: {has_gst: true}
+  - type: bank_proof
+    when: {always: true}
+  - type: incorporation_certificate
+    when: {company_type: [private_limited, public_limited]}
+  - type: partnership_deed
+    when: {company_type: [partnership]}
+  - type: udyam_certificate
+    when: {msme: true}
+  - type: factory_licence
+    when: {role: [manufacturer]}
+    expiry_warn_days: 30
+  - type: quality_certificate
+    when: {role: [manufacturer]}
+    expiry_warn_days: 30

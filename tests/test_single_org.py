@@ -1,9 +1,12 @@
 """The live site serves one organisation: the hospital. (conftest leaves the lock on for this file.)"""
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app import auth, store
+from app import settings as site_settings
 from app.web import app
 
 
@@ -41,3 +44,9 @@ def test_other_organisations_are_not_reachable(client):
     assert "New organisation" not in page and "/organisations/new" not in page
     assert "Manufacturer" not in client.get("/").text
     assert "Manufacturer" not in client.get("/outbox").text
+
+
+def test_the_shipped_hospital_form_asks_only_for_documents_we_check():
+    """The tests use fuller rules (tests/settings_full); this is the form vendors really get."""
+    shipped = site_settings.load_settings("hospital", folder=Path(__file__).parent.parent / "settings")
+    assert [rule.type for rule in shipped.documents] == ["pan_card", "gst_certificate", "bank_proof"]

@@ -9,18 +9,6 @@ documents:
     when: {has_gst: true}
   - type: bank_proof
     when: {always: true}
-  - type: incorporation_certificate
-    when: {company_type: [private_limited, public_limited]}
-  - type: partnership_deed
-    when: {company_type: [partnership]}
-  - type: udyam_certificate
-    when: {msme: true}
-  - type: drug_licence
-    when: {category: [medicines]}
-    expiry_warn_days: 30
-  - type: dealer_authorisation
-    when: {role: [dealer]}
-    expiry_warn_days: 30
 checks:
   staff_relationship:
     enabled: true

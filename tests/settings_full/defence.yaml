@@ -1,0 +1,37 @@
+id: defence
+name: Rakshak Aerospace (demo)
+sector: Defence and aerospace
+categories: [machined_parts, special_processes, general_supplies]
+documents:
+  - type: pan_card
+    when: {always: true}
+  - type: gst_certificate
+    when: {has_gst: true}
+  - type: bank_proof
+    when: {always: true}
+  - type: incorporation_certificate
+    when: {company_type: [private_limited, public_limited]}
+  - type: partnership_deed
+    when: {company_type: [partnership]}
+  - type: udyam_certificate
+    when: {msme: true}
+  - type: quality_certificate
+    when: {always: true}
+    expiry_warn_days: 30
+  - type: ownership_declaration
+    when: {always: true}
+  - type: nda   # assumption: the research did not confirm that an NDA is asked for
+    when: {always: true}
+checks:
+  certificate_fits_work:
+    enabled: true
+    accepted:
+      machined_parts: [AS9100]
+      special_processes: [NADCAP]
+      general_supplies: [ISO 9001, AS9100]
+  ownership:
+    enabled: true
+    max_percent: 25
+    # Countries sharing a land border with India. The real government rule has
+    # exemptions and conditions that must be confirmed before any real use.
+    countries: [Afghanistan, Bangladesh, Bhutan, China, Myanmar, Nepal, Pakistan]
