@@ -58,17 +58,9 @@
 <section class="panel" aria-labelledby="connect-title">
   <h2 id="connect-title">Connect your website</h2>
   <p class="long">Vendors apply with an invite, or without one in the categories you open below. <a href="/invites?org={{ settings.id }}">Make an invite code</a> for each vendor you invite.</p>
-  <p>API, for your own form: <a href="/docs">documentation</a>.
-    {% if key_created %}A key was created {{ when_text(key_created) }}.{% else %}No key yet.{% endif %}</p>
   {% if new_key %}
     <div class="alert" role="alert"><strong>Copy this key now. It is not shown again.</strong>
       <code class="long">{{ new_key }}</code></div>
-  {% endif %}
-  {% if request.state.user.role != 'interviewer' %}
-    <form method="post" action="/settings/{{ settings.id }}/api-key" data-once>
-      <button class="button">{{ 'Replace the API key' if key_created else 'Create an API key' }}</button>
-      {% if key_created %}<span class="hint">The old key stops working at once.</span>{% endif %}
-    </form>
   {% endif %}
 </section>
 
