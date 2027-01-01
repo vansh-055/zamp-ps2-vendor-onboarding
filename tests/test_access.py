@@ -8,7 +8,7 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from reportlab.pdfgen.canvas import Canvas
 
-from app import auth, limits, mailer, pipeline, reader, store, writer
+from app import audit, auth, limits, mailer, pipeline, reader, store, writer
 from app.settings import SettingsError
 from app.web import app
 from samples.scenarios import SCENARIOS
@@ -70,7 +70,7 @@ def address(path, item):
 def test_the_public_list_is_short():
     assert auth.PUBLIC_PAGES == {"/", "/health", "/login", "/logout", "/signup", "/register", "/find",
                                  "/account", "/invite/{code}", "/open", "/open/{org_id}/{category}", "/api/requirements",
-                                 "/v/{token}", "/v/{token}/resubmit", "/v/{token}/account"}
+                                 "/v/{token}", "/v/{token}/resubmit", "/v/{token}/account", "/v/{token}/message"}
 
 
 def test_every_other_page_needs_a_login(browser, hospital_vendor):
@@ -460,3 +460,35 @@ def test_administrator_replaces_a_staff_password(browser):
     login["password"] = "second-password"
     assert browser().post("/login", data=login).status_code == 303
     assert admin.post("/settings/hospital/password", data={"password": "whatever-1"}).status_code == 404
+
+
+# ---------- a vendor writes back ----------
+
+def test_a_vendor_who_is_not_approved_can_write_to_us(browser, hospital_vendor):
+    visitor = browser()
+    url = f"/v/{hospital_vendor['token']}"
+    assert "Send message" in visitor.get(url).text
+    done = visitor.post(url + "/message", data={"message": "The account is my director's. Letter attached soon."})
+    assert done.status_code == 303
+    assert "The account is my director&#39;s." in visitor.get(url).text
+    events = [e for e in audit.events(hospital_vendor["vendor_id"]) if e["what"] == "vendor_message"]
+    assert len(events) == 1 and events[0]["who_kind"] == "vendor"
+
+
+def test_the_vendor_message_is_kept_small_and_does_not_change_the_decision(browser, hospital_vendor):
+    visitor = browser()
+    url = f"/v/{hospital_vendor['token']}/message"
+    before = store.get_vendor(hospital_vendor["vendor_id"])["status"]
+    assert visitor.post(url, data={"message": "   "}).status_code == 422
+    assert visitor.post(url, data={"message": "x" * 1001}).status_code == 422
+    for number in range(5):
+        assert visitor.post(url, data={"message": f"note {number}"}).status_code == 303
+    assert visitor.post(url, data={"message": "one more"}).status_code == 422
+    assert store.get_vendor(hospital_vendor["vendor_id"])["status"] == before
+
+
+def test_nobody_writes_on_a_wrong_link_and_an_approved_vendor_has_nothing_to_dispute(browser):
+    assert browser().post("/v/wrong-token/message", data={"message": "hi"}).status_code == 404
+    from app.web import can_message
+    assert not can_message({"status": "approved"}) and not can_message({"status": "processing"})
+    assert can_message({"status": "pending"}) and can_message({"status": "rejected"})

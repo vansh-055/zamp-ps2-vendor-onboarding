@@ -37,6 +37,26 @@
     {% endif %}
   {% endif %}
 
+  {% if can_message or messages %}
+    <section class="panel" aria-labelledby="message-title">
+      <h2 id="message-title">Message to {{ organisation }}</h2>
+      {% for note in messages %}
+        <p class="hint">You wrote {{ when_text(note.at) }}:</p>
+        <pre class="letter">{{ note.text }}</pre>
+      {% endfor %}
+      {% if can_message %}
+        <p class="hint">Disagree with this, or something to explain? Write to us. A person reads it. It does not change the decision by itself.</p>
+        {% if message_problem %}<p class="alert" role="alert">{{ message_problem }}</p>{% endif %}
+        <form method="post" action="/v/{{ token }}/message" data-once>
+          <label class="field">Your message
+            <textarea name="message" rows="4" maxlength="{{ message_max }}" required>{{ message_text }}</textarea>
+          </label>
+          <button class="button">Send message</button>
+        </form>
+      {% endif %}
+    </section>
+  {% endif %}
+
   {% if offer_email %}
     <section class="panel" aria-labelledby="login-title">
       <h2 id="login-title">Create your login</h2>

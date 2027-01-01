@@ -978,13 +978,31 @@ def login_offer(vendor: dict) -> str:
     return submission["form"].contact_email.strip().lower() if submission else ""
 
 
-def private_view(request: Request, token: str, problem: str = "", status_code: int = 200):
+MESSAGE_MAX_CHARS = 1000
+MESSAGES_PER_VENDOR = 5
+
+
+def vendor_messages(vendor_id: int) -> list[dict]:
+    """What the vendor wrote to us, oldest first. They are kept in the audit trail."""
+    return [{"at": event["at"], "text": event["input"].get("message", "")}
+            for event in audit.events(vendor_id) if event["what"] == "vendor_message"]
+
+
+def can_message(vendor: dict) -> bool:
+    """Not while we are still checking, and not once approved: there is nothing to dispute."""
+    return vendor["status"] not in ("processing", "approved", "conditional")
+
+
+def private_view(request: Request, token: str, problem: str = "", status_code: int = 200,
+                 message_problem: str = "", message_text: str = ""):
     view = vendor_view(token)
     organisation = settings_or_404(view["vendor"]["org_id"]).name
     offer = login_offer(view["vendor"])
     return page(request, "private.html", status_code, token=token, organisation=organisation,
                 offer_email=offer, has_login=bool(offer and store.account_by_email(offer)),
-                problem=problem, **view)
+                problem=problem, messages=vendor_messages(view["vendor"]["id"]),
+                can_message=can_message(view["vendor"]), message_problem=message_problem,
+                message_text=message_text, message_max=MESSAGE_MAX_CHARS, **view)
 
 
 @app.get("/v/{token}")
@@ -1022,6 +1040,30 @@ async def private_account(request: Request, token: str):
     auth.forget_attempt(address)
     store.link_vendor(vendor["id"], account_id)
     return vendor_logged_in(request, account_id, "/account")
+
+
+@app.post("/v/{token}/message")
+async def private_message(request: Request, token: str):
+    """A vendor who disagrees, or wants to explain, writes to us. A person reads it.
+    It does not change the decision by itself."""
+    vendor = vendor_view(token)["vendor"]
+    if not can_message(vendor):
+        raise HTTPException(404)
+    data = await request.form(max_files=0, max_fields=5)
+    text = str(data.get("message", "")).strip()
+    problem = ""
+    if not text:
+        problem = "Write your message first."
+    elif len(text) > MESSAGE_MAX_CHARS:
+        problem = f"Please keep it under {MESSAGE_MAX_CHARS} characters."
+    elif len(vendor_messages(vendor["id"])) >= MESSAGES_PER_VENDOR:
+        problem = "You have sent the most messages we accept. Our team will reply here."
+    if problem:
+        return private_view(request, token, message_problem=problem, message_text=text[:MESSAGE_MAX_CHARS], status_code=422)
+    audit.record("vendor_message", f"Message from {vendor['legal_name']}",
+                 audit.Actor(vendor["legal_name"], "vendor", "through their private page"),
+                 vendor_id=vendor["id"], given={"message": text})
+    return see_other(f"/v/{token}#message-title")
 
 
 @app.get("/v/{token}/resubmit")
@@ -1230,6 +1272,7 @@ def vendor_page(request: Request, vendor_id: int, run: int = 0):
         next_steps=next_steps(vendor, decision), holds=holds, fixes=fixes, open_vendor=open_vendor,
         failed_reading=any(d["status"] == "failed" for d in context["documents"]),
         actions=store.list_actions(vendor_id), others=others, outbox_notice=mailer.NOTICE,
+        vendor_notes=vendor_messages(vendor_id),
         email=store.email_for_run(shown_id), private_link=f"/v/{store.vendor_token(vendor_id)}",
         back="vendor", message=vendor["rejection_message"] if is_latest and vendor["rejection_message"]
         else (decision.vendor_message if decision else ""))

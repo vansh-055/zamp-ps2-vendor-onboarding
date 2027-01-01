@@ -27,6 +27,13 @@
 {% if vendor.archived %}<p class="alert">Archived: the same demo sample was loaded again. It is kept only for its audit trail.</p>{% endif %}
 <p class="muted long">Vendor's private page: <a href="{{ private_link }}">{{ external_url(request, private_link) }}</a></p>
 
+{% if vendor_notes %}
+  <section class="panel" aria-labelledby="notes-title">
+    <h2 id="notes-title">Messages from the vendor</h2>
+    {% for note in vendor_notes %}<p class="hint">{{ when_text(note.at) }}</p><pre class="letter">{{ note.text }}</pre>{% endfor %}
+  </section>
+{% endif %}
+
 {% for other in others %}
   <p class="banner">The same PAN is also registered with <strong>{{ other.organisation }}</strong>.
     <a class="button small" href="/compare/{{ vendor.id }}?other={{ other.id }}">Compare side by side</a></p>
